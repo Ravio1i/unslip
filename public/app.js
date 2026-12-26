@@ -112,7 +112,7 @@ const ePruef=ids=>{const l=last(),s=phase(),g=gymHeute(),p=pausen();return Eigen
 // Ein Hinweis für die ganze Einheit, nach Grund gebündelt
 const passtHin=ids=>{const h=ePruef(ids).hin,m={};for(const x of ids)if(h[x])(m[h[x]]=m[h[x]]||[]).push(X[x].n);const l=Object.entries(m);return l.length?`<div class="phin">${l.map(([g,n])=>`<p><b>${g}:</b> ${n.join(', ')}</p>`).join('')}<p>Hör auf, wenn es wehtut oder weiter ins Bein zieht.</p></div>`:''};
 // Die fertigen Einheiten auf der Seite „Einheiten“, je mit dem Bild einer typischen Übung
-const BILD={locker:'cobra',spazieren:'spazieren',sanft:'fersen',entspannen:'stufenlage',unterwegs:'schwing',abend:'atmen',beweglich:'katze',dehnen:'hueftbeuger',kraft:'bruecke',stehen:'wandsitz',ruecken:'rueckenw',hueftpo:'donkey',rumpf:'plank',halten:'plankknie',beine:'ausfall',beine2:'beuge',mobil:'schwimmer',hueftmobil:'hueftcar',ganz:'standwaage',kurz:'seitstuetz',springen:'sprung'};
+const BILD={locker:'cobra',spazieren:'spazieren',sanft:'fersen',entspannen:'stufenlage',unterwegs:'schwing',abend:'atmen',beweglich:'katze',dehnen:'hueftbeuger',kraft:'bruecke',stehen:'wandsitz',ruecken:'rueckenw',hueftpo:'donkey',rumpf:'plank',halten:'plankknie',beine:'ausfall',beine2:'beuge',mobil:'schwimmer',hueftmobil:'hueftcar',ganz:'standwaage',kurz:'seitstuetz',springen:'sprung',sanftlang:'becken',beweglang:'nerv',rundlang:'vier',kraftlang:'beuge',mobillang:'neunzig',ganzlang:'cossack'};
 // Offen sind die eigene Phase und das Sanfte, das immer geht. Die anderen Phasen klappen auf, damit die Liste ruhig bleibt
 const phListe=()=>{const n=Phase.nr(phase().p),li=k=>`<button class="li" data-r="${k}">${img(BILD[k])}<span>${R[k].n}<small>${zahlU(rU(k).length)}, etwa ${mn(rdi(rU(k)))}</small></span></button>`,je=i=>Object.keys(BILD).filter(k=>Phase.RUNDE[k]==i).map(li).join(''),name=i=>PI[Phase.IDS[i-1]].n;
  return[n,1].filter((i,j,a)=>a.indexOf(i)==j).map(i=>`<h2>${name(i)}</h2>${je(i)}`).join('')+`<h2>${n>1?'Andere Phasen':'Spätere Phasen'}</h2><div class="grp phn">${[2,3,4].filter(i=>i!=n).map(i=>klapp(`<span>${name(i)}</span>${sym('M9 5l7 7-7 7')}`,je(i))).join('')}</div>`};
@@ -156,7 +156,7 @@ const dStart=(r,b)=>frag(b.ids,()=>play(r,b.ids,{n:0,dauer:dMin(),...(b.gemischt
 // andere gilt, und ohne Blick auf den letzten Eintrag. Was gerade weniger passt, steht als Hinweis da. Nur Übungen, die zuletzt nicht guttaten, nimmt die App nicht von sich aus
 function dFrei(){const z=S.zt,n=z.r?Phase.RUNDE[z.r]||1:Phase.nr(z.p),nk=nurKat(),geht=x=>X[x].art!='plyometrie'&&!pausen()[x],
  l=ALLE.filter(x=>!X[x].gym&&!X[x].raus&&!Ort.ORTE.sitzen.x.includes(x)&&geht(x)&&!nk.includes(x)&&Phase.UEBUNG[x]<=n&&!(n<2&&KRAFT.includes(x))&&!((frueh()||vorneZu())&&Erkunden.GRUPPE.vorne.includes(x))),
- war=k=>Math.max(0,...kind('session').filter(x=>x.r==k).map(T)),E1=Object.keys(BILD).filter(k=>Phase.RUNDE[k]==n&&!['abend','unterwegs'].includes(k)&&R[k].x.some(geht)&&!R[k].x.some(x=>X[x].art=='plyometrie'||X[x].raus)),
+ war=k=>Math.max(0,...kind('session').filter(x=>x.r==k).map(T)),E1=Object.keys(BILD).filter(k=>Phase.RUNDE[k]==n&&!['abend','unterwegs'].includes(k)&&R[k].x.length<10&&R[k].x.some(geht)&&!R[k].x.some(x=>X[x].art=='plyometrie'||X[x].raus)),
  r=z.r||E1.reduce((a,b)=>war(b)<war(a)?b:a,E1[0]||'locker'),k=rX(r).filter(geht);
  return{r,n,...dBau(k.length?k:l.slice(0,1),l.filter(x=>Phase.UEBUNG[x]==n),true,l)}}
 // Der Regler. Beim Ziehen tauscht dZeig() nur die Teile mit data-dt aus, damit er unter dem Finger bleibt

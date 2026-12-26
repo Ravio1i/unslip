@@ -49,3 +49,14 @@ test('Rücken in Bauchlage gibt es leicht und schwerer, beide zählen zur Richtu
   assert.ok(UEBUNG.rueckenw < UEBUNG.rueckenbrust); assert.ok(R.halten.x.includes('rueckenbrust'));
   assert.match(lies('erkunden.js'), /hinten: \[[^\]]*'rueckenw', 'rueckenbrust'/);
 });
+test('Jede Phase hat eine lange Einheit: mindestens 10 Übungen, etwa 15 bis 30 Minuten, ohne Sprünge', () => {
+  const dur = e => (e.zeit || e.halt * e.mal + e.ab * (e.mal - (e.we || e.rk ? 0 : 1))) * (e.s ? 2 : 1) + (e.s ? 10 : 0);
+  const lang = Object.keys(R).filter(r => RUNDE[r] && R[r].x.length >= 10);
+  for (const nr of [1, 2, 3, 4]) assert.ok(lang.some(r => RUNDE[r] === nr), 'Phase ' + nr);
+  for (const r of lang) {
+    const min = R[r].x.reduce((a, x) => a + dur(X[x]) + 8, 0) / 60;
+    assert.ok(min >= 14 && min <= 30, r + ' ' + min.toFixed(1)); assert.ok(R[r].x.length <= 15 && new Set(R[r].x).size === R[r].x.length, r);
+    for (const x of R[r].x) assert.ok(X[x].art !== 'plyometrie' && !X[x].raus, r + ' ' + x);
+    assert.match(lies('app.js'), new RegExp(`BILD=\\{[^}]*\\b${r}:'`), r);
+  }
+});

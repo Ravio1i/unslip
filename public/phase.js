@@ -27,12 +27,14 @@ globalThis.Phase = (() => {
     testrueck: 1, testrechts: 1, testlinks: 1, testbeide: 2, testvor: 2, jefferson: 3 };
   const RUNDE = { ruhig: 1, locker: 1, spazieren: 1, unterwegs: 1, buero: 1, sitzen: 1, abend: 1, bett: 1, gut: 1, beweglich: 2, kraft: 2, rumpf: 3,
     sanft: 1, dehnen: 2, stehen: 2, beine: 3, mobil: 3, ganz: 4, kurz: 4,
-    entspannen: 1, ruecken: 2, hueftpo: 2, hueftmobil: 3, halten: 3, beine2: 3, springen: 4 };
+    entspannen: 1, ruecken: 2, hueftpo: 2, hueftmobil: 3, halten: 3, beine2: 3, springen: 4,
+    // Lange Einheiten zum Selbstwählen, nicht im Wechsel auf „Heute“: Dort macht der Regler sie länger
+    sanftlang: 1, beweglang: 2, rundlang: 2, kraftlang: 3, mobillang: 3, ganzlang: 4 };
   // Einheiten mit demselben Zweck wechseln sich auf „Heute“ ab, je nach Phase. Bei Kraft höchstens drei, damit jede Übung
   // oft genug drankommt und die Steigerung nicht wegen langer Pause zurückgeht. Eigene Festlegung
   const ABWECHSELN = { locker: { 1: ['locker', 'sanft'] }, beweglich: { 2: ['beweglich', 'dehnen'], 3: ['beweglich', 'dehnen', 'mobil', 'hueftmobil'] },
     kraft: { 2: ['kraft', 'stehen', 'ruecken'], 3: ['kraft', 'rumpf', 'beine'], 4: ['rumpf', 'beine', 'ganz'] } };
-  const KRAFTRUNDEN = ['kraft', 'rumpf', 'stehen', 'beine', 'ganz', 'kurz', 'ruecken', 'hueftpo', 'halten', 'beine2', 'springen'];
+  const KRAFTRUNDEN = ['kraft', 'rumpf', 'stehen', 'beine', 'ganz', 'kurz', 'ruecken', 'hueftpo', 'halten', 'beine2', 'springen', 'rundlang', 'kraftlang', 'ganzlang'];
   const familie = k => [...new Set([k, ...Object.values(ABWECHSELN).map(s => Object.values(s).flat()).filter(l => l.includes(k)).flat()])];
   /* Welche Einheit ist im Wechsel dran? Die, deren letztes Mal am längsten her ist. Was in den letzten Stunden war (frisch), zählt
      nicht mit, sonst käme direkt danach schon die nächste. Zieht es weiter ins Bein, bleibt es bei der bekannten Einheit */
@@ -50,7 +52,7 @@ globalThis.Phase = (() => {
     aufbauen: { mind: 28, fenster: 28, tage: 18, max: 1, ausn: 2, zug: 1, runden: 8, selbst: ['30 Minuten sitzen und 30 Minuten gehen sind kein Problem.', 'Ich halte Unterarmstütz und Seitstütz je 40 Sekunden sauber.', 'Beim Vorbeugen zieht nichts ins Bein.'] },
   };
   // Eigene Einheiten und solche mit gewählter Dauer (dauer.js) zählen auch, aber nur mit Übungen, die sonst in diesen Einheiten vorkommen
-  const ZAEHLT = ['beweglich', 'dehnen', 'mobil', 'hueftmobil', ...KRAFTRUNDEN, 'gym'], ZU_SANFT = ['aufstehen', 'sitzmarsch', 'knierollen', 'child', 'puppy', 'kreis', 'schwingseit', 'marschstand'], eigen = r => String(r.r).startsWith('e-') || !!r.dauer;
+  const ZAEHLT = ['beweglich', 'dehnen', 'mobil', 'hueftmobil', 'beweglang', 'mobillang', ...KRAFTRUNDEN, 'gym'], ZU_SANFT = ['aufstehen', 'sitzmarsch', 'knierollen', 'child', 'puppy', 'kreis', 'schwingseit', 'marschstand'], eigen = r => String(r.r).startsWith('e-') || !!r.dauer;
   const LV = { keine: 0, leicht: 1, mittel: 2, stark: 3 }, RE = ['ruecken', 'po', 'ober', 'wade', 'fuss'];
   const ORT = { ruecken: 0, huefte: 1, po: 1, leiste: 1, ohinten: 2, wade: 3, fuss: 4 };
   const anfang = ms => new Date(ms).setHours(0, 0, 0, 0);
