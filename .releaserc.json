@@ -1,0 +1,44 @@
+{
+  "branches": ["main"],
+  "tagFormat": "v${version}",
+  "plugins": [
+    [
+      "@semantic-release/commit-analyzer",
+      {
+        "preset": "conventionalcommits",
+        "releaseRules": [
+          { "breaking": true, "release": "minor" },
+          { "type": "deploy", "release": false },
+          { "type": "infra", "release": false }
+        ]
+      }
+    ],
+    [
+      "@semantic-release/release-notes-generator",
+      {
+        "preset": "conventionalcommits",
+        "presetConfig": {
+          "types": [
+            { "type": "feat", "section": "Neu" },
+            { "type": "fix", "section": "Behoben" },
+            { "type": "perf", "section": "Schneller" },
+            { "type": "revert", "section": "Zurückgenommen" },
+            { "type": "docs", "effect": "hidden" },
+            { "type": "chore", "effect": "hidden" },
+            { "type": "ci", "effect": "hidden" },
+            { "type": "test", "effect": "hidden" },
+            { "type": "refactor", "effect": "hidden" },
+            { "type": "style", "effect": "hidden" },
+            { "type": "build", "effect": "hidden" },
+            { "type": "deploy", "effect": "hidden" },
+            { "type": "infra", "effect": "hidden" }
+          ]
+        }
+      }
+    ],
+    [
+      "@semantic-release/github",
+      { "successComment": false, "failComment": false, "releasedLabels": false, "addReleases": false }
+    ]
+  ]
+}

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Frage oder lose Idee
+    url: https://github.com/Ravio1i/unslip/discussions
+    about: Für alles, was noch kein konkreter Fehler oder Vorschlag ist
+  - name: Sicherheitslücke
+    url: https://github.com/Ravio1i/unslip/security/advisories/new
+    about: Bitte vertraulich melden, nie als öffentliches Issue

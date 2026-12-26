@@ -1,0 +1,81 @@
+# Release von Hand (Actions > release > Run workflow), wie bei Trashures: semantic-release liest die Commits seit der
+# letzten Version, bestimmt die nächste (feat = minor, fix = patch), setzt den Tag vX.Y.Z und schreibt die
+# Release-Notizen. Ins Repo wird nichts zurückgeschrieben, der Tag ist die Version.
+# Bis 1.0 hebt auch ein Bruch (feat!:) nur minor an. Für 1.0.0 fliegt die Regel "breaking" aus .releaserc.json.
+# Auf Produktion geht die Version erst, wenn die Repo-Variable PROD_ENABLED auf true steht.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Nur zeigen: nächste Version und Notizen, nichts anlegen"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      - name: Nur von main
+        env:
+          REF: ${{ github.ref }}
+        run: '[ "$REF" = refs/heads/main ] || { echo "::error::Releases gibt es nur von main, dieser Lauf ist auf $REF"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      # semantic-release 26 braucht Node 26.13 oder neuer
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "26"
+      - name: semantic-release installieren
+        run: |
+          cp deploy/release-tools/package.json deploy/release-tools/package-lock.json .
+          npm ci --ignore-scripts --no-audit --no-fund
+
+      # Ohne früheren Tag begänne semantic-release bei 1.0.0. v0.0.0 am ersten Commit macht daraus 0.1.0.
+      - name: Startpunkt v0.0.0 beim ersten Release
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          [ -z "$(git tag -l 'v*')" ] || exit 0
+          git tag v0.0.0 "$(git rev-list --max-parents=0 HEAD | tail -n1)"
+          [ "$DRY_RUN" = true ] || git push origin refs/tags/v0.0.0
+
+      - name: Release
+        id: release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: |
+          before=$(git tag -l 'v*' | sort)
+          # DRY_RUN ist leer oder --dry-run und bleibt deshalb ohne Anführungszeichen
+          npx --no-install semantic-release $DRY_RUN
+          [ -z "$DRY_RUN" ] || exit 0
+          git fetch --tags --force --quiet
+          tag=$(comm -13 <(echo "$before") <(git tag -l 'v*' | sort) | head -n1)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "${tag:-Keine neue Version: seit der letzten gab es nichts mit feat oder fix.}" >> "$GITHUB_STEP_SUMMARY"
+
+  # Ein Tag, den semantic-release mit dem GITHUB_TOKEN setzt, startet keinen anderen Workflow. Deshalb geht es hier weiter.
+  prod:
+    needs: release
+    if: needs.release.outputs.tag != '' && vars.PROD_ENABLED == 'true'
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: prod
+      ref: ${{ needs.release.outputs.tag }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

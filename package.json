@@ -1,0 +1,9 @@
+{
+  "name": "unslip",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "prepare": "git config core.hooksPath .githooks || true", "dev": "wrangler dev", "lokal": "wrangler d1 execute DB --local --config wrangler.lokal.jsonc --file werkzeug/lokal.sql && wrangler dev --config wrangler.lokal.jsonc", "deploy": "wrangler deploy --env=\"\"", "test": "node --test test/*.mjs" },
+  "devDependencies": { "wrangler": "4.177.0" }
+}

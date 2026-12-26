@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Ergibt die Adresse app.unslip.workers.dev
+  "name": "app",
+  "account_id": "f4de47f1e2ada2d106be84706dbf9380",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // Liegt mit EU-Vorgabe im Cloudflare-Konto "unslip"
+  "d1_databases": [{ "binding": "DB", "database_name": "unslip", "database_id": "77df59a4-5f13-4825-9450-61a56ad98165", "jurisdiction": "eu" }],
+  // Workers AI für die Empfehlungen im Rückblick, siehe src/ki.js
+  "ai": { "binding": "AI" },
+  // Höchstens 20 Anmeldeversuche pro Minute und Adresse
+  "ratelimits": [{ "name": "BREMSE", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }],
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true },
+  // Wer die App nutzt, steht nur in der Datenbank (Tabelle personen, siehe README), nie hier.
+  // SYMPTIDE_URL: Tagebuch, in das Einheiten und Schmerzangaben auch gehen. Braucht das Secret SYMPTIDE_KEY, ohne passiert nichts
+  "vars": { "SYMPTIDE_URL": "https://app.symptide.workers.dev/api/unslip" },
+  // Dev: dev.unslip.workers.dev, jede Änderung auf main. Eigene Datenbank, nie die echten Einträge. Bindungen erbt eine
+  // Umgebung nicht, darum stehen sie hier noch einmal. Ohne SYMPTIDE_URL geht aus Dev nichts ins Tagebuch.
+  "env": {
+    "dev": {
+      "name": "dev",
+      "d1_databases": [{ "binding": "DB", "database_name": "unslip-dev", "database_id": "8828be79-3714-4ac2-ad5b-54e5e758f4cc", "jurisdiction": "eu" }],
+      "ai": { "binding": "AI" },
+      "ratelimits": [{ "name": "BREMSE", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }],
+      "triggers": { "crons": ["* * * * *"] }
+    }
+  }
+}

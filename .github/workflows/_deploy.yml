@@ -1,0 +1,84 @@
+# Ein Deploy nach dev oder prod: Tests, Worker, Prüfung. Tabellen legt der Server selbst an. Aufgerufen von deploy.yml und release.yml.
+# Das Cloudflare-Token ist ein Secret des Repos, keins einer GitHub-Environment: die gibt es für private Repos im
+# kostenlosen Plan nicht. Den Schutz der Produktion übernimmt deshalb die Prüfung im ersten Schritt nach dem Checkout.
+name: _deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "dev (env.dev in wrangler.jsonc) oder prod (oberste Ebene)"
+        type: string
+        required: true
+      ref:
+        description: "Release-Tag vX.Y.Z, Pflicht für prod; leer = der Commit des Laufs (nur dev)"
+        type: string
+        default: ""
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Zwei Deploys derselben Umgebung laufen nie gleichzeitig, und ein laufender wird nicht abgebrochen
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      ZIEL: ${{ inputs.environment }}
+      TAG: ${{ inputs.ref }}
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - name: Nur von main, prod nur mit Version
+        env:
+          REF: ${{ github.ref }}
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [ "$REF" = refs/heads/main ] || stop "Deployt wird nur von main, dieser Lauf ist auf $REF"
+          case "$ZIEL" in
+            dev) [ -z "$TAG" ] || stop "dev bekommt immer den Stand von main, keinen Tag"; url=https://dev.unslip.workers.dev; umgebung=dev ;;
+            prod) [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "prod gibt es nur mit einer Version vX.Y.Z"; url=https://app.unslip.workers.dev; umgebung= ;;
+            *) stop "Unbekannte Umgebung $ZIEL" ;;
+          esac
+          [ -n "$TOKEN" ] || stop "Das Secret CLOUDFLARE_API_TOKEN fehlt (README, Abschnitt Einrichtung)"
+          echo "URL=$url" >> "$GITHUB_ENV"
+          echo "UMGEBUNG=$umgebung" >> "$GITHUB_ENV"
+
+      # Mit allen Tags, daraus entsteht die Version
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ inputs.ref && format('refs/tags/{0}', inputs.ref) || github.sha }}
+          fetch-depth: 0
+
+      - name: Version bestimmen
+        run: |
+          if [ -n "$TAG" ]; then
+            git merge-base --is-ancestor HEAD origin/main || { echo "::error::$TAG liegt nicht auf main"; exit 1; }
+            version=${TAG#v}
+          else
+            version=$(deploy/dev-version.sh)
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          jq -n --arg v "$version" '{version: $v}' > public/version.json
+          echo "$ZIEL: $version" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+
+      - name: Worker deployen
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --no-install wrangler deploy --env="$UMGEBUNG" --message "$VERSION"
+
+      - name: Prüfen, ob die neue Version läuft
+        run: deploy/smoke-test.sh "$URL" "$VERSION"

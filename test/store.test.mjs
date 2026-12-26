@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+// Ein "Fenster" mit store.js. Mehrere Fenster teilen sich Speicher und Server
+const QUELLE = readFileSync(new URL('../public/store.js', import.meta.url), 'utf8');
+function geraet() { const m = new Map(); return new Proxy({}, { ownKeys: () => [...m.keys()], getOwnPropertyDescriptor: (_, k) => m.has(k) ? { value: m.get(k), enumerable: true, configurable: true } : undefined, get: (_, k) => ({ getItem: k => m.get(k) ?? null, setItem: (k, v) => void m.set(k, String(v)), removeItem: k => void m.delete(k) })[k] ?? m.get(k) }); }
+const server = () => ({ ich: 'eins', docs: {}, netz: true, status: 0 });
+function fenster(sp, sv) {
+  const w = { localStorage: sp, addEventListener() {}, document: { addEventListener() {}, hidden: false }, location: { hostname: 'x' }, navigator: {}, AbortSignal, setTimeout, clearTimeout, TextEncoder, URL, console, btoa, atob, Date, Math,
+    fetch: async (u, o) => {
+      if (!sv.netz) throw new TypeError('Failed to fetch');
+      const antwort = (st, b) => ({ ok: st < 400, status: st, json: async () => b });
+      if (sv.status) return antwort(sv.status, {});
+      const b = o.body && JSON.parse(o.body);
+      if (u === '/api/code') { sv.ich = b.code; return antwort(200, { ich: sv.ich }); }
+      if (o.method === 'PUT') sv.docs[b.path] = b.data || { ...sv.docs[b.path], ...b.teil };
+      if (o.method === 'DELETE') delete sv.docs[b.path];
+      return antwort(200, { ich: { id: sv.ich, name: 'A' }, docs: { ...sv.docs } });
+    } };
+  w.window = w; vm.runInNewContext(QUELLE, w); return w.Konto;
+}
+const kurz = (ms = 30) => new Promise(r => setTimeout(r, ms)), n = k => k.sammlung('log').length;
+
+test('Zwei offene Fenster ohne Netz: kein Eintrag geht verloren', async () => {
+  const sp = geraet(), sv = server(), a = fenster(sp, sv); await a.start(() => {}); const b = fenster(sp, sv); await b.start(() => {});
+  sv.netz = false; a.setze('log/a', { t: '1' }); b.setze('log/b', { t: '2' }); await kurz();
+  sv.netz = true; await a.sync();
+  assert.deepEqual(Object.keys(sv.docs).sort(), ['log/a', 'log/b']); assert.equal(a.offen(), 0);
+});
+test('Ohne Netz startet die App mit der Kopie und reicht nach', async () => {
+  const sp = geraet(), sv = server(); sv.docs['log/x'] = { t: '1' }; await fenster(sp, sv).start(() => {});
+  sv.netz = false; const k = fenster(sp, sv);
+  assert.equal(await k.start(() => {}), true); assert.equal(n(k), 1); assert.equal(k.frisch(), false);
+  k.setze('log/y', { t: '2' }); await kurz(); assert.equal(k.offen(), 1);
+  const neu = fenster(sp, sv); await neu.start(() => {}); assert.equal(n(neu), 2, 'Eintrag übersteht den Neustart');
+});
+test('Abgemeldet: Kopie weg, Ungesendetes kommt nach neuer Anmeldung an', async () => {
+  const sp = geraet(), sv = server(); sv.docs['log/x'] = { t: '1' }; const k = fenster(sp, sv); let raus = 0; await k.start(() => raus++);
+  sv.status = 401; k.setze('log/y', { t: '2' }); await kurz(); assert.equal(raus, 1); assert.equal(n(k), 0);
+  assert.equal(await fenster(sp, sv).start(() => {}), false);
+  sv.status = 0; await k.code('eins'); await k.sync(); assert.ok(sv.docs['log/y']);
+});
+test('Andere Person auf demselben Gerät: nichts bleibt übrig', async () => {
+  const sp = geraet(), sv = server(); sv.docs['log/x'] = { t: '1' }; const k = fenster(sp, sv); await k.start(() => {});
+  sv.netz = false; k.setze('log/y', { t: '2' }); await kurz(); sv.netz = true; sv.docs = {};
+  assert.equal(await k.code('zwei'), true); await k.sync();
+  assert.deepEqual(sv.docs, {}); assert.equal(n(k), 0);
+});
+test('Feldweise Änderungen mischen sich auf dem Server', async () => {
+  const sp = geraet(), sv = server(), k = fenster(sp, sv); await k.start(() => {});
+  k.ergaenze('meta/zeiten', { bug: { mal: 9 } }); k.ergaenze('meta/zeiten', { baer: { mal: 6 } }); await kurz();
+  assert.deepEqual(sv.docs['meta/zeiten'], { bug: { mal: 9 }, baer: { mal: 6 } });
+});
+test('Eine Sicherung einer anderen Person wird abgelehnt', async () => {
+  const k = fenster(geraet(), server()); await k.start(() => {});
+  await assert.rejects(k.laden({ person: 'zwei', docs: { 'log/a': {} } }), /person/);
+  await assert.rejects(k.laden({ docs: {} }), /daten/);
+});

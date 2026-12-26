@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stoppt persönliche Daten, bevor sie auf GitHub landen
+exec node .github/scripts/datenschutz.mjs --push

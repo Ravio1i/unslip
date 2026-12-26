@@ -1,0 +1,42 @@
+name: Fehler
+description: Etwas geht nicht oder sieht falsch aus (bug report, English is fine)
+labels: [bug]
+body:
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert?
+      description: Und was hast du stattdessen erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Wie kann man es nachstellen?
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: input
+    id: geraet
+    attributes:
+      label: Gerät und Browser
+      placeholder: "z. B. iPhone 15, Safari, zum Home-Bildschirm hinzugefügt"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Falls bekannt, sonst Datum und Uhrzeit
+  - type: checkboxes
+    id: privat
+    attributes:
+      label: Vor dem Absenden
+      options:
+        - label: Hier stehen keine persönlichen Daten (Gesundheitsdaten, Zugangscodes oder Namen), auch nicht in Screenshots
+          required: true
+        - label: Ich habe nach einem gleichen Issue gesucht
+          required: true

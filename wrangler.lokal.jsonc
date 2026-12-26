@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Nur für den eigenen Rechner (npm run lokal), ohne Cloudflare-Konto. Wird nie deployt.
+  // Die KI fehlt absichtlich, sie bräuchte ein Konto. Die Person „Test“ mit dem Zugangscode TESTTESTTEST legt werkzeug/lokal.sql an
+  "name": "unslip-lokal",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "unslip-lokal", "database_id": "00000000-0000-0000-0000-000000000000" }],
+  "triggers": { "crons": ["* * * * *"] }
+}

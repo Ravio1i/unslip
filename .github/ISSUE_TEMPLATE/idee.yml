@@ -1,0 +1,30 @@
+name: Vorschlag
+description: Eine neue Funktion oder Verbesserung (feature request, English is fine)
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Was fehlt dir oder stört dich?
+      description: Beschreib die Situation, nicht nur die Lösung
+    validations:
+      required: true
+  - type: textarea
+    id: vorschlag
+    attributes:
+      label: Wie könnte es aussehen?
+    validations:
+      required: true
+  - type: textarea
+    id: alternativen
+    attributes:
+      label: Was hast du sonst überlegt?
+  - type: checkboxes
+    id: privat
+    attributes:
+      label: Vor dem Absenden
+      options:
+        - label: Hier stehen keine persönlichen Daten (Gesundheitsdaten, Zugangscodes oder Namen), auch nicht in Screenshots
+          required: true
+        - label: Ich habe nach einem gleichen Issue gesucht
+          required: true

@@ -1,0 +1,17 @@
+# Aktualisierungen gesammelt einmal pro Woche. Der Titel ist ein Conventional Commit und löst kein Release aus.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories: ["/", "/deploy/release-tools"]
+    schedule: { interval: weekly, day: monday, timezone: Europe/Berlin }
+    commit-message: { prefix: chore, include: scope }
+    open-pull-requests-limit: 5
+    groups:
+      # Preset und semantic-release passen nur zusammen
+      semantic-release: { patterns: ["semantic-release", "conventional-changelog-*"] }
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule: { interval: weekly, day: monday, timezone: Europe/Berlin }
+    commit-message: { prefix: chore, include: scope }
+    groups:
+      actions: { patterns: ["*"] }

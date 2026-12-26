@@ -1,0 +1,264 @@
+import { b64, unb64, neueSchluessel, sende } from './push.js';
+import { faellig, uhrBald, uhrMeldung } from './plan.js';
+import { empfiehl, gueltig as zeilenOk } from './ki.js';
+import { TABELLE, an as symptideAn, merkeVor, sende as anSymptide } from './symptide.js';
+
+const te = new TextEncoder(), TAG = 864e5, SITZUNG = 390 * TAG;
+const json = (o, status = 200, h = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...h } });
+const hash = async s => b64(await crypto.subtle.digest('SHA-256', typeof s === 'string' ? te.encode(s) : s));
+const zufall = n => b64(crypto.getRandomValues(new Uint8Array(n)));
+// Push geht nur an echte Push-Dienste, nicht an beliebige Adressen
+const DIENST = /(^fcm\.googleapis\.com|\.push\.services\.mozilla\.com|\.push\.apple\.com|\.notify\.windows\.com)$/;
+const PFAD = /^(log|meta)\/[\w-]{1,60}$/;
+
+let bereit;
+const schema = db => bereit ??= db.batch([
+  // Wer die App nutzt. start ist der SHA-256 des Startcodes, betreiber = 1 zeigt „Mein Katalog“, symptide = 1 heißt: Einträge
+  // gehen ins Tagebuch Symptide. Neue Personen trägt man nur hier ein, Namen gehören nicht ins Repo
+  'CREATE TABLE IF NOT EXISTS personen(id TEXT PRIMARY KEY, name TEXT NOT NULL, start TEXT NOT NULL, betreiber INTEGER NOT NULL DEFAULT 0, symptide INTEGER NOT NULL DEFAULT 0)',
+  'CREATE TABLE IF NOT EXISTS frage(id TEXT PRIMARY KEY, bis INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS codes(nutzer TEXT PRIMARY KEY, code TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS eintraege(nutzer TEXT NOT NULL, path TEXT NOT NULL, data TEXT NOT NULL, t TEXT, PRIMARY KEY(nutzer, path))',
+  'CREATE INDEX IF NOT EXISTS eintraege_t ON eintraege(nutzer, t)',
+  'CREATE TABLE IF NOT EXISTS sitzungen(id TEXT PRIMARY KEY, nutzer TEXT NOT NULL, bis INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS passkeys(id TEXT PRIMARY KEY, nutzer TEXT NOT NULL, spki TEXT NOT NULL, alg INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS pushziele(endpoint TEXT PRIMARY KEY, nutzer TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS meldungen(nutzer TEXT NOT NULL, k TEXT NOT NULL, ms INTEGER NOT NULL, inhalt TEXT NOT NULL, PRIMARY KEY(nutzer, k))',
+  TABELLE,
+].map(s => db.prepare(s))).catch(e => { bereit = null; throw e; });
+
+const keks = req => (req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-s=([\w-]+)/)?.[1];
+const setzeKeks = (v, s) => ({ 'set-cookie': `__Host-s=${v}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${s}` });
+async function neueSitzung(db, ich) {
+  const s = zufall(32);
+  await db.batch([
+    db.prepare('INSERT INTO sitzungen VALUES(?,?,?)').bind(await hash(s), ich, Date.now() + SITZUNG),
+    db.prepare('DELETE FROM sitzungen WHERE bis<?').bind(Date.now()),
+    db.prepare('DELETE FROM frage WHERE bis<?').bind(Date.now()),
+  ]);
+  return json({ in: true, ich }, 200, setzeKeks(s, SITZUNG / 1000));
+}
+// Kennung der angemeldeten Person oder null
+async function angemeldet(req, env) {
+  const s = keks(req);
+  return s ? env.DB.prepare('SELECT p.id FROM sitzungen s JOIN personen p ON p.id=s.nutzer WHERE s.id=? AND s.bis>?').bind(await hash(s), Date.now()).first('id') : null;
+}
+async function neueFrage(db) {
+  const c = zufall(32);
+  await db.prepare('INSERT INTO frage VALUES(?,?)').bind(c, Date.now() + 5 * 6e4).run();
+  return c;
+}
+// Prüft Art, Herkunft und die einmal gültige Zufallsfrage einer Passkey-Antwort
+async function pruefeClient(db, roh, art, origin) {
+  const c = JSON.parse(new TextDecoder().decode(roh));
+  if (c.type !== art || c.origin !== origin) return false;
+  const r = await db.prepare('DELETE FROM frage WHERE id=? AND bis>?').bind(String(c.challenge), Date.now()).run();
+  return r.meta.changes === 1;
+}
+// WebAuthn liefert ES256-Signaturen als DER, WebCrypto will r und s mit je 32 Byte
+function derZuRoh(d) {
+  const out = new Uint8Array(64); let i = 2;
+  for (const o of [0, 32]) {
+    const n = d[i + 1]; let v = d.slice(i + 2, i + 2 + n); i += 2 + n;
+    while (v.length > 32) v = v.slice(1);
+    out.set(v, o + 32 - v.length);
+  }
+  return out;
+}
+// Liefert die Kennung der Person, der der Passkey gehört, sonst null
+async function pruefePasskey(db, b, url) {
+  const pk = await db.prepare('SELECT k.nutzer, k.spki, k.alg FROM passkeys k JOIN personen p ON p.id=k.nutzer WHERE k.id=?').bind(String(b.id)).first();
+  if (!pk) return null;
+  const client = unb64(b.client), auth = unb64(b.auth);
+  if (!await pruefeClient(db, client, 'webauthn.get', url.origin)) return null;
+  if (b64(auth.slice(0, 32)) !== await hash(url.hostname) || (auth[32] & 5) !== 5) return null; // anwesend und geprüft
+  const daten = new Uint8Array([...auth, ...new Uint8Array(await crypto.subtle.digest('SHA-256', client))]);
+  const es = pk.alg === -7, a = es ? { name: 'ECDSA', namedCurve: 'P-256' } : { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
+  const key = await crypto.subtle.importKey('spki', unb64(pk.spki), a, false, ['verify']);
+  const ok = await crypto.subtle.verify(es ? { name: 'ECDSA', hash: 'SHA-256' } : a, key, es ? derZuRoh(unb64(b.sig)) : unb64(b.sig), daten);
+  return ok ? pk.nutzer : null;
+}
+async function schluessel(db) {
+  const da = () => db.prepare("SELECT v FROM kv WHERE k='vapid'").first('v');
+  let v = await da();
+  if (!v) { await db.prepare("INSERT OR IGNORE INTO kv VALUES('vapid',?)").bind(JSON.stringify(await neueSchluessel())).run(); v = await da(); }
+  return JSON.parse(v);
+}
+const schreibe = (db, ich, pfad, daten) => db.prepare('INSERT INTO eintraege VALUES(?1,?2,?3,?4) ON CONFLICT(nutzer, path) DO UPDATE SET data=?3, t=?4').bind(ich, pfad, JSON.stringify(daten), typeof daten.t === 'string' ? daten.t : null);
+// Nur einzelne Felder ändern, null löscht das Feld
+const ergaenze = (db, ich, pfad, teil) => db.prepare("INSERT INTO eintraege VALUES(?1,?2,json_patch('{}',?3),NULL) ON CONFLICT(nutzer, path) DO UPDATE SET data=json_patch(data,?3)").bind(ich, pfad, JSON.stringify(teil));
+// Ein in der App erstellter Code (codes) ersetzt den aus personen
+const werHat = async (db, code) => db.prepare('SELECT p.id FROM personen p LEFT JOIN codes c ON c.nutzer=p.id WHERE coalesce(c.code, p.start)=?').bind(await hash(code)).first('id');
+const ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 Zeichen, 20 davon sind 100 Bit
+const neuerCode = () => [...crypto.getRandomValues(new Uint8Array(20))].map(b => ZEICHEN[b & 31]).join('');
+const gueltig = (p, d) => PFAD.test(p) && d && typeof d === 'object' && !Array.isArray(d) && JSON.stringify(d).length < 20000;
+
+async function api(req, env, ctx) {
+  const url = new URL(req.url), db = env.DB, weg = req.method + ' ' + url.pathname.slice(4);
+  if (req.method !== 'GET' && req.headers.get('origin') !== url.origin) return json({ fehler: 'herkunft' }, 403);
+  await schema(db);
+  const body = req.method === 'GET' ? {} : await req.json().catch(() => null) || {};
+
+  // Ohne Anmeldung erreichbar, darum gebremst
+  if (['POST /code', 'POST /login/start', 'POST /login'].includes(weg) && env.BREMSE && !(await env.BREMSE.limit({ key: req.headers.get('cf-connecting-ip') || '-' })).success) return json({ fehler: 'zu oft' }, 429);
+  if (weg === 'POST /code') {
+    const c = String(body.code || '').toUpperCase().replace(/[^A-Z2-9]/g, '');
+    const ich = await werHat(db, c);
+    return ich ? neueSitzung(db, ich) : json({ fehler: 'code' }, 401);
+  }
+  if (weg === 'POST /login/start') return json({ challenge: await neueFrage(db) });
+  if (weg === 'POST /login') {
+    const wer = await pruefePasskey(db, body, url).catch(() => null);
+    return wer ? neueSitzung(db, wer) : json({ fehler: 'passkey' }, 401);
+  }
+  const ich = await angemeldet(req, env);
+  if (!ich) return json({ fehler: 'anmelden' }, 401);
+  // Ein noch offenes Fenster der vorher angemeldeten Person darf nichts in dieses Konto schreiben
+  if (![null, ich].includes(req.headers.get('x-ich'))) return json({ fehler: 'person' }, 409);
+
+  // Läuft nach der Antwort weiter und darf scheitern, der Eintrag ist da schon gespeichert
+  const nebenbei = () => { if (symptideAn(env)) ctx?.waitUntil(anSymptide(env).catch(e => console.log('Symptide', String(e)))); };
+  switch (weg) {
+    case 'GET /all': {
+      const alle = url.searchParams.has('alles');
+      const { results } = await db.prepare(`SELECT path, data FROM eintraege WHERE nutzer=?1 AND (path LIKE 'meta/%' OR path IN (SELECT path FROM eintraege WHERE nutzer=?1 AND path LIKE 'log/%' ORDER BY t DESC LIMIT ${alle ? 100000 : 2000}))`).bind(ich).all();
+      const { name, betreiber, symptide } = await db.prepare('SELECT name, betreiber, symptide FROM personen WHERE id=?').bind(ich).first();
+      // Die Einträge sind schon JSON. Unverändert durchreichen spart Rechenzeit
+      return new Response(`{"ich":${JSON.stringify({ id: ich, name, betreiber: !!betreiber, symptide: symptideAn(env) && !!symptide })},"docs":{${results.map(r => JSON.stringify(r.path) + ':' + r.data).join(',')}}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+    }
+    case 'PUT /doc':
+      if (body.teil) {
+        if (!/^meta\//.test(body.path) || !gueltig(body.path, body.teil)) return json({ fehler: 'daten' }, 400);
+        await ergaenze(db, ich, body.path, body.teil).run();
+        return json({ ok: true });
+      }
+      if (!gueltig(body.path, body.data)) return json({ fehler: 'daten' }, 400);
+      await db.batch([schreibe(db, ich, body.path, body.data), ...merkeVor(env, ich, body.path, body.data)]);
+      nebenbei();
+      return json({ ok: true });
+    case 'DELETE /doc':
+      await db.batch([db.prepare('DELETE FROM eintraege WHERE nutzer=? AND path=?').bind(ich, String(body.path)), ...merkeVor(env, ich, String(body.path), null)]);
+      nebenbei();
+      return json({ ok: true });
+    case 'POST /import': {
+      const e = Object.entries(body.docs || {});
+      if (!e.length || !e.every(([p, d]) => gueltig(p, d))) return json({ fehler: 'daten' }, 400);
+      for (let i = 0; i < e.length; i += 50) await db.batch(e.slice(i, i + 50).map(([p, d]) => schreibe(db, ich, p, d)));
+      return json({ n: e.length });
+    }
+    case 'POST /empfehlungen': {
+      if (!zeilenOk(body.zeilen)) return json({ fehler: 'daten' }, 400);
+      // Ohne eigenes Einschalten geht nichts an die KI, auch nicht aus einem alten Fenster
+      const an = await db.prepare("SELECT data FROM eintraege WHERE nutzer=? AND path='meta/ki'").bind(ich).first('data');
+      if (!an || JSON.parse(an).tipps !== true) return json({ fehler: 'aus' }, 403);
+      if (env.BREMSE && !(await env.BREMSE.limit({ key: 'ki-' + ich })).success) return json({ fehler: 'zu oft' }, 429);
+      // Keine Zeilen ins Protokoll. Ist das freie Tageskontingent verbraucht, schlägt der Aufruf fehl und kostet nichts
+      try { return json({ tipps: await empfiehl(env.AI, body.zeilen) }); } catch (_) { return json({ fehler: 'ki' }, 503); }
+    }
+    case 'POST /passkey/start': return json({ challenge: await neueFrage(db) });
+    case 'POST /passkey':
+      if (![-7, -257].includes(body.alg) || !await pruefeClient(db, unb64(body.client), 'webauthn.create', url.origin)) return json({ fehler: 'passkey' }, 400);
+      await db.prepare('INSERT INTO passkeys VALUES(?,?,?,?)').bind(String(body.id), ich, String(body.spki), body.alg).run();
+      return json({ ok: true });
+    // Handy verloren: alles außer dieser Anmeldung beenden, auch Fingerabdrücke und Erinnerungen
+    case 'POST /abmelden/andere':
+      await db.batch([
+        db.prepare('DELETE FROM sitzungen WHERE nutzer=? AND id<>?').bind(ich, await hash(keks(req))),
+        db.prepare('DELETE FROM passkeys WHERE nutzer=?').bind(ich),
+        db.prepare('DELETE FROM pushziele WHERE nutzer=?').bind(ich),
+      ]);
+      return json({ ok: true });
+    case 'POST /code/neu': {
+      const c = neuerCode();
+      await db.prepare('INSERT OR REPLACE INTO codes VALUES(?,?)').bind(ich, await hash(c)).run();
+      return json({ code: c });
+    }
+    // Löscht alle Einträge und Einstellungen der Person und meldet sie überall ab. Der Zugangscode gilt weiter
+    case 'POST /loeschen':
+      if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
+      await db.batch(['eintraege', 'meldungen', 'pushziele', 'passkeys', 'sitzungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)).concat(db.prepare('DELETE FROM symptide WHERE EXISTS (SELECT 1 FROM personen WHERE id=? AND symptide=1)').bind(ich)));
+      return json({ ok: true }, 200, setzeKeks('', 0));
+    case 'POST /logout':
+      await db.prepare('DELETE FROM sitzungen WHERE id=?').bind(await hash(keks(req))).run();
+      return json({ ok: true }, 200, setzeKeks('', 0));
+    case 'GET /push/key': return json({ key: (await schluessel(db)).pub });
+    case 'POST /push': {
+      const u = URL.canParse(body.endpoint) && new URL(body.endpoint);
+      if (!u || u.protocol !== 'https:' || !DIENST.test(u.hostname)) return json({ fehler: 'daten' }, 400);
+      await db.batch([
+        db.prepare('INSERT OR REPLACE INTO pushziele VALUES(?,?)').bind(u.href, ich),
+        db.prepare('DELETE FROM pushziele WHERE nutzer=?1 AND rowid NOT IN (SELECT rowid FROM pushziele WHERE nutzer=?1 ORDER BY rowid DESC LIMIT 10)').bind(ich),
+        db.prepare("INSERT OR REPLACE INTO kv VALUES('origin',?)").bind(url.origin),
+      ]);
+      return json({ ok: true });
+    }
+    case 'DELETE /push':
+      await db.prepare('DELETE FROM pushziele WHERE nutzer=? AND endpoint=?').bind(ich, String(body.endpoint)).run();
+      return json({ ok: true });
+    case 'POST /push/test':
+      return json({ n: await melde(db, ich, { key: 'test-' + zufall(8), art: 'test', titel: 'Es klappt', text: 'So sehen deine Erinnerungen aus.' }) });
+    case 'GET /next': {
+      const { results } = await db.prepare('SELECT ms, inhalt FROM meldungen WHERE nutzer=? AND ms>? ORDER BY ms DESC LIMIT 5').bind(ich, Date.now() - 20 * 6e4).all();
+      const alle = results.filter(r => results[0].ms - r.ms < 6e4).map(r => JSON.parse(r.inhalt)); // was zusammen fällig wurde
+      return json({ ...alle[0], alle });
+    }
+  }
+  return json({ fehler: 'weg' }, 404);
+}
+
+// Jede Meldung geht wegen des eindeutigen Schlüssels höchstens einmal raus
+async function melde(db, wer, m) {
+  const neu = await db.prepare('INSERT OR IGNORE INTO meldungen VALUES(?,?,?,?)').bind(wer, m.key, Date.now(), JSON.stringify(m)).run();
+  if (!neu.meta.changes) return 0;
+  const { results } = await db.prepare('SELECT endpoint FROM pushziele WHERE nutzer=?').bind(wer).all();
+  if (!results.length) return 0;
+  const k = await schluessel(db), origin = await db.prepare("SELECT v FROM kv WHERE k='origin'").first('v');
+  const ok = await Promise.all(results.map(async ({ endpoint }) => {
+    try {
+      const r = await sende(endpoint, k, origin);
+      if (r.status === 404 || r.status === 410) await db.prepare('DELETE FROM pushziele WHERE endpoint=?').bind(endpoint).run();
+      else if (!r.ok) console.log('Push abgelehnt', r.status, await r.text());
+      return r.ok;
+    } catch (e) { console.log('Push fehlgeschlagen', String(e)); return false; }
+  }));
+  // Kein Gerät erreicht: Eintrag wieder freigeben, dann versucht es der nächste Lauf im Zeitfenster nochmal
+  if (!ok.some(Boolean)) await db.prepare('DELETE FROM meldungen WHERE nutzer=? AND k=?').bind(wer, m.key).run();
+  return ok.filter(Boolean).length;
+}
+
+async function takt(env) {
+  const db = env.DB, ms = Date.now();
+  await schema(db);
+  await anSymptide(env, ms).catch(e => console.log('Symptide', String(e)));
+  const { results } = await db.prepare('SELECT DISTINCT nutzer FROM pushziele WHERE nutzer IN (SELECT id FROM personen)').all();
+  for (const { nutzer } of results) await erinnere(db, nutzer, ms).catch(e => console.log('Erinnerung', String(e)));
+  if (new Date(ms).getUTCMinutes() === 0) await db.batch([
+    db.prepare('DELETE FROM meldungen WHERE ms<?').bind(ms - 3 * TAG),
+    db.prepare('DELETE FROM frage WHERE bis<?').bind(ms),
+    db.prepare('DELETE FROM sitzungen WHERE bis<?').bind(ms),
+  ]);
+  await Promise.all(results.map(r => uhr(db, r.nutzer, ms).catch(e => console.log('Uhr', String(e)))));
+}
+// Der Cron kommt nur jede Minute. Endet der Spaziergang in der nächsten Minute, hier bis dahin warten (kostet keine Rechenzeit)
+// und noch einmal nachsehen, ob er inzwischen pausiert, abgebrochen oder in der offenen App zu Ende ist
+const lies = async (db, wer, pfad) => JSON.parse(await db.prepare('SELECT data FROM eintraege WHERE nutzer=? AND path=?').bind(wer, pfad).first('data') || '{}');
+async function uhr(db, wer, ms) {
+  const u = await lies(db, wer, 'meta/uhr');
+  if (!uhrBald(ms, u)) return;
+  await new Promise(f => setTimeout(f, Math.max(0, u.bis + 2000 - Date.now())));
+  if ((await lies(db, wer, 'meta/uhr')).bis === u.bis) await melde(db, wer, uhrMeldung(u));
+}
+async function erinnere(db, wer, ms) {
+  const plan = await db.prepare("SELECT data FROM eintraege WHERE nutzer=? AND path='meta/plan'").bind(wer).first('data');
+  const { results } = await db.prepare("SELECT path, data FROM eintraege WHERE nutzer=? AND t>? AND path LIKE 'log/%' ORDER BY t DESC LIMIT 50").bind(wer, new Date(ms - 3 * 36e5).toISOString()).all();
+  const log = results.map(r => ({ ...JSON.parse(r.data), id: r.path.slice(4) }));
+  for (const m of faellig(ms, plan ? JSON.parse(plan) : {}, log, await lies(db, wer, 'meta/uhr'))) await melde(db, wer, m);
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    try { return await api(req, env, ctx); } catch (e) { console.log(String(e && e.stack || e)); return json({ fehler: 'server' }, 500); }
+  },
+  scheduled: (_, env, ctx) => ctx.waitUntil(takt(env)),
+};

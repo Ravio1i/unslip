@@ -1,0 +1,89 @@
+# Sicherheitsprüfung wie bei Trashures: bekannte Lücken in den Paketen und Geheimnisse in den neuen Commits.
+# Eine Lücke in einem Paket warnt im Pull Request nur, denn eine neue Meldung zu einem alten Paket soll keine fremde
+# Änderung aufhalten. Der wöchentliche Lauf und der von Hand scheitern daran. Ein Geheimnis scheitert immer.
+# Von Hand (Run workflow) wird die ganze Geschichte durchsucht, etwa bevor das Repo öffentlich wird.
+name: security
+
+on:
+  pull_request:
+    # edited: auch der Text des Pull Requests wird geprüft
+    types: [opened, synchronize, reopened, edited]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Namen, Zugangscodes, Adressen. Dieselbe Prüfung läuft schon vor dem Push (.githooks)
+      - name: Persönliche Daten
+        if: github.event_name == 'pull_request'
+        env:
+          PRIVATE_NAMEN: ${{ secrets.PRIVATE_NAMEN }}
+          PR_TEXT: |
+            ${{ github.event.pull_request.title }}
+            ${{ github.head_ref }}
+            ${{ github.event.pull_request.body }}
+          BEREICH: ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}
+        run: node .github/scripts/datenschutz.mjs --bereich "$BEREICH"
+
+      # Das Programm aus dem GitHub-Release, geprüft gegen seine Prüfsumme. Neue Version heißt auch neue Prüfsumme
+      - name: gitleaks installieren
+        run: |
+          mkdir -p "$RUNNER_TEMP/gitleaks" && cd "$RUNNER_TEMP/gitleaks"
+          datei="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$datei" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$datei"
+          echo "$GITLEAKS_SHA256  $datei" | sha256sum -c -
+          tar -xzf "$datei" gitleaks
+          echo "$RUNNER_TEMP/gitleaks" >> "$GITHUB_PATH"
+
+      # --redact: ein Fund steht nie im Protokoll
+      - name: Geheimnisse in den Commits
+        env:
+          EREIGNIS: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          case "$EREIGNIS" in
+            pull_request) bereich="$BASE..$HEAD" ;;
+            schedule) bereich="--since=8.days" ;;
+            *) bereich="--all" ;;
+          esac
+          gitleaks git --redact --no-banner --exit-code 1 --log-opts="$bereich" .
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "26"
+
+      - name: Bekannte Lücken in den Paketen
+        if: ${{ !cancelled() }}
+        env:
+          STRENG: ${{ github.event_name != 'pull_request' }}
+        run: |
+          status=0
+          for ordner in . deploy/release-tools; do
+            echo "::group::$ordner"
+            if ! (cd "$ordner" && npm audit --package-lock-only --audit-level=high); then
+              status=1
+              echo "::warning title=npm audit $ordner::Schwere Lücke in $ordner/package-lock.json, siehe Protokoll"
+            fi
+            echo "::endgroup::"
+          done
+          [ "$STRENG" != true ] || exit $status

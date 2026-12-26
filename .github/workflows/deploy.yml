@@ -1,0 +1,33 @@
+# Jeder Merge auf main geht sofort nach https://dev.unslip.workers.dev, sobald die Repo-Variable
+# DEV_ENABLED auf true steht (README, Einrichtung).
+# Von Hand: dev noch einmal, oder prod auf eine vorhandene Version setzen (auch eine ältere, zum Zurückrollen).
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**/*.md"]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Umgebung"
+        type: choice
+        options: [dev, prod]
+        default: dev
+      tag:
+        description: "Nur prod: vorhandene Version, z. B. v0.3.0"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || vars.DEV_ENABLED == 'true'
+    uses: ./.github/workflows/_deploy.yml
+    with:
+      environment: ${{ inputs.environment || 'dev' }}
+      ref: ${{ inputs.tag }}
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
