@@ -1,20 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
 import worker from '../src/worker.js';
+import { d1 } from './hilfe/d1.mjs';
 
-// Kleiner Ersatz für D1 im Speicher, mit den Methoden, die der Server nutzt
-function d1() {
-  const s = new DatabaseSync(':memory:');
-  const satz = (sql, w = []) => ({
-    bind: (...x) => satz(sql, x),
-    lauf() { const p = s.prepare(sql); return /^\s*SELECT/i.test(sql) ? { results: p.all(...w), meta: {} } : { results: [], meta: { changes: Number(p.run(...w).changes) } }; },
-    async all() { return this.lauf(); }, async run() { return this.lauf(); },
-    async first(k) { const z = this.lauf().results[0]; return z ? k ? z[k] : z : null; },
-  });
-  return { roh: s, prepare: sql => satz(sql), async batch(l) { s.exec('BEGIN'); try { const r = l.map(x => x.lauf()); s.exec('COMMIT'); return r; } catch (e) { s.exec('ROLLBACK'); throw e; } } };
-}
 const O = 'https://test.example', sha = c => createHash('sha256').update(c).digest('base64url');
 const personen = db => { db.roh.exec('CREATE TABLE personen(id TEXT PRIMARY KEY, name TEXT NOT NULL, start TEXT NOT NULL, betreiber INTEGER NOT NULL DEFAULT 0, symptide INTEGER NOT NULL DEFAULT 0)'); for (const [id, name, c, eins] of [['eins', 'A', 'AAAA', 1], ['zwei', 'B', 'BBBB', 0]]) db.roh.prepare('INSERT INTO personen VALUES(?,?,?,?,?)').run(id, name, sha(c), eins, eins); return db; };
 const env = { DB: personen(d1()) };

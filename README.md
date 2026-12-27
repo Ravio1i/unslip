@@ -27,7 +27,8 @@ For walks only the end time counts (Android suspends the page while the phone is
 - `npm run dev` starts it locally, `npm test` checks exercise rules, schedule, push, server (with an in-memory test database) and offline storage
 - The server creates its tables itself. Publishing: see "Versions and deployments"
 - Who uses the app is stored only in the table `personen`, never in the repository: `INSERT INTO personen(id, name, start) VALUES('…', '…', '<SHA-256 of the code, base64url>')`. This takes effect immediately, without a release. Anyone deleted there loses access immediately. Each person has their own code, entries, passkeys and reminders. The code determines who you are.
-- Sign-in: access code, then passkey. The database only holds the SHA-256 of each code. Creating a new code in the app replaces the old one, the new hash is then in the table `codes`. Locked out: delete the person's row there, then `start` from `personen` applies again.
+- `src/anmeldung.js`, `src/oidc.js`, `public/anmelden.js`: sign-in with a code by email, Google and Apple, connected and disconnected in the profile (ADR-0010). The same confirmed address always leads to the same account. Address and identifier are only stored as an HMAC (table `wege`), never in plain text. One way other than a passkey always stays. New accounts are only created with the variable `KONTEN_OFFEN=1`, it stays off until privacy policy, consent and account deletion exist ([issue #2](https://github.com/trashures/unslip/issues/2))
+- Sign-in with an access code: access code, then passkey. The database only holds the SHA-256 of each code. Creating a new code in the app replaces the old one, the new hash is then in the table `codes`. Locked out: delete the person's row there, then `start` from `personen` applies again.
 - `public/daten.js` `NOT`: the warning signs, change them only in this one place. `public/erkunden.js` `pausen`: which exercises pause after an abort or a bad test
 - Sessions are saved immediately at the end (`offen: true`), the answer afterwards goes into the same entry
 - Health data does not belong in this repository.
@@ -43,6 +44,16 @@ For walks only the end time counts (Android suspends the page while the phone is
 - Release: Actions > `release` > Run workflow. With `dry_run` it only shows the next version. Without it, the new version goes straight to prod.
 - By hand: Actions > `deploy`, choose environment and version. This is also how to roll back prod to an older version. The database is not rolled back, so only ever add to tables.
 - The running version is shown at `/version.json`. In an emergency from your own machine: `npm run deploy`.
+
+### Sign-in secrets
+
+Set per environment on the Worker, never in the repository. A way only appears in the app once its secrets are there. `npx wrangler secret put NAME --env dev`, for prod `--env=""`.
+
+- For all three: `AUTH_SECRET`, at least 32 random characters. Never change it, otherwise every connected way is lost
+- Email: `SCW_SECRET_KEY`, `SCW_PROJECT_ID`, `MAIL_FROM` (Scaleway Transactional Email, Paris, an address of a verified domain). Locally `MAIL_MODE=log` writes the code to the log instead
+- Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+- Apple: `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`
+- Redirect addresses at the provider: `https://dev.unslip.workers.dev/api/auth/google/callback` and the same with `apple`, for prod with `app.unslip.workers.dev`
 
 ### One-time setup
 

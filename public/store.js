@@ -84,6 +84,16 @@ window.Konto = (() => {
     },
     // code und login liefern true, wenn vorher jemand anderes angemeldet war
     code: async code => drin(await ruf('POST', '/code', { code })),
+    // Welche Wege es gibt, als { email, google, apple }
+    anbieter: () => ruf('GET', '/auth/providers', null, 5000),
+    mailStart: email => ruf('POST', '/auth/email/start', { email }),
+    mailLogin: async (challenge, code) => drin(await ruf('POST', '/auth/email/verify', { challenge, code })),
+    // Zurück von Google oder Apple: übernimmt die Person der neuen Anmeldung, true wie bei code
+    async zurueck() { const vorher = ich; ich = null; let r; try { r = await ruf('GET', '/ich'); } finally { ich = vorher; } return drin(r); },
+    // Verbundene Wege als { wege: ['google', …], code: gilt der Zugangscode noch }
+    wege: () => ruf('GET', '/wege'), trenne: anbieter => ruf('DELETE', '/wege', { anbieter }), codeAus: () => ruf('POST', '/code/aus', {}),
+    verbinde: async anbieter => (await ruf('POST', '/wege/verbinden', { anbieter })).url,
+    mailVerbinden: (challenge, code) => ruf('POST', '/wege/email', { challenge, code }),
     async login() {
       const { challenge } = await ruf('POST', '/login/start', {});
       const c = await navigator.credentials.get({ publicKey: { challenge: unb64(challenge), userVerification: 'required', rpId: location.hostname } });
@@ -93,7 +103,7 @@ window.Konto = (() => {
       const { challenge } = await ruf('POST', '/passkey/start', {});
       const c = await navigator.credentials.create({ publicKey: {
         challenge: unb64(challenge), rp: { name: 'Unslip', id: location.hostname },
-        user: { id: new TextEncoder().encode(ich.id), name: ich.name, displayName: ich.name },
+        user: { id: new TextEncoder().encode(ich.id), name: ich.name || 'Unslip', displayName: ich.name || 'Unslip' },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
         authenticatorSelection: { residentKey: 'required', userVerification: 'required' } } });
       await ruf('POST', '/passkey', { id: c.id, client: b64(c.response.clientDataJSON), spki: b64(c.response.getPublicKey()), alg: c.response.getPublicKeyAlgorithm() });

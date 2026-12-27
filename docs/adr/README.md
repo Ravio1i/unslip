@@ -13,3 +13,4 @@ Short, one page per decision. The ADRs themselves are in German. New ADR: copy `
 | [0007](0007-uebungen-aus-festen-regeln.md) | Exercises come from fixed rules, never from AI | Accepted (recorded later) |  |
 | [0008](0008-lizenz-agpl.md) | Unslip is licensed under the AGPL-3.0 | Proposed | [#1](https://github.com/trashures/unslip/issues/1) |
 | [0009](0009-repo-in-der-organisation.md) | The repository moves to the organization `trashures` | Accepted |  |
+| [0010](0010-anmeldewege.md) | Google, Apple and a code by email lead to the account besides the passkey | Proposed | [#4](https://github.com/trashures/unslip/issues/4) |
