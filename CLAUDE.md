@@ -4,7 +4,7 @@ Unslip, Aufbau und Betrieb: siehe `README.md`. Texte, Kommentare und Commits auf
 
 - Änderungen über einen Branch und Pull Request, übernommen per Squash-Merge. Der PR-Titel wird die Commit-Nachricht und muss ein Conventional Commit sein, daraus entstehen Version und Änderungsliste. Für Nutzer verständlich schreiben, z. B. `feat(gym): Pausen zwischen den Sätzen`.
 - `npm test` muss grün sein, jede Änderung am Verhalten bekommt einen Test.
-- **Vorsicht:** Bis Issue #8 erledigt ist, geht jeder Commit auf `main` über Cloudflare sofort auf prod, also auf die echten Einträge. Danach geht `main` auf dev und prod nur mit einem Release. Ein Merge und ein Release starten nur, wenn Luka es will.
+- `main` geht sofort auf dev, prod (echte Einträge) nur mit einem Release. Ein Merge und ein Release starten nur, wenn Luka es will.
 - Neue Bindungen in `wrangler.jsonc` immer auch unter `env.dev` eintragen, eine Umgebung erbt sie nicht.
 - Tabellen und Felder nur ergänzen, nie umbenennen oder löschen, sonst geht das Zurückrollen nicht.
 - Übungen, Sperren und Warnzeichen kommen aus festen Regeln mit Quelle, nie von der KI.

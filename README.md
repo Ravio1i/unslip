@@ -36,8 +36,6 @@ Beim Spaziergang zählt nur die Endzeit (Android hält die Seite bei gesperrtem 
 
 ## Versionen und Deployments
 
-**Heute noch:** Cloudflare Workers Builds stellt jeden Commit auf `main` nach `npm test` direkt auf prod, also auf die echten Einträge. Der folgende Ablauf gilt erst nach „Einmal einrichten“.
-
 | Umgebung | Adresse | Was dort läuft |
 |---|---|---|
 | dev | https://dev.unslip.workers.dev | jeder Merge auf `main`, nur erfundene Einträge |
@@ -52,11 +50,10 @@ Beim Spaziergang zählt nur die Endzeit (Android hält die Seite bei gesperrtem 
 
 1. Erledigt: Datenbank `unslip-dev` mit EU-Vorgabe, die `database_id` steht in `wrangler.jsonc` unter `env.dev`
 2. Erledigt: eigener Zugang „Test“ für dev, er steht in der Datenbank `unslip-dev`
-3. Repo-Secret `CLOUDFLARE_API_TOKEN`, nur für dieses Cloudflare-Konto, mit den Rechten Workers Editor und D1 Write. Workers Editor legt keinen neuen Worker an: `dev` entsteht mit `npx wrangler deploy --env dev` von Hand
-4. Repo-Variable `DEV_ENABLED` auf `true` setzen und den Stand auf dev prüfen
-5. Im Cloudflare-Dashboard beim Worker `app` unter Settings > Builds die Verbindung zum Repo trennen, auch die Vorschau für andere Branches. Sonst geht `main` weiter direkt auf prod
-6. Repo-Variable `PROD_ENABLED` auf `true` setzen, danach ein Release starten
-7. Settings > General > Pull Requests: beim Squash-Merge „Pull request title“ als Vorgabe wählen
+3. Erledigt: Repo-Secret `CLOUDFLARE_API_TOKEN`, nur für dieses Cloudflare-Konto, mit den Rechten Workers Editor und D1 Write. Workers Editor legt keinen neuen Worker an
+4. Erledigt: Repo-Variablen `DEV_ENABLED` und `PROD_ENABLED` stehen auf `true`
+5. Offen: Im Cloudflare-Dashboard beim Worker `app` unter Settings > Builds die alte Verbindung trennen. Sie würde `main` direkt auf prod stellen, zeigt aber auf das gelöschte frühere Repo und läuft deshalb nicht
+6. Erledigt: Settings > General > Pull Requests, beim Squash-Merge ist „Pull request title“ die Vorgabe
 
 ## Mitmachen
 
