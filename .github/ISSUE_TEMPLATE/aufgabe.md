@@ -1,11 +1,11 @@
 ---
-name: Aufgabe
-about: Nur für die Betreuung des Projekts. Fehler und Vorschläge bitte über die anderen Formulare
+name: Task
+about: For maintainers only. Please use the other forms for bugs and suggestions
 ---
 
-## Worum es geht
+## What it is about
 
 
-## Fertig, wenn
+## Done when
 
 - [ ] 

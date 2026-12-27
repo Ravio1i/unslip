@@ -1,18 +1,18 @@
-name: Fehler
-description: Etwas geht nicht oder sieht falsch aus (bug report, English is fine)
+name: Bug
+description: Something does not work or looks wrong
 labels: [bug]
 body:
   - type: textarea
     id: was
     attributes:
-      label: Was ist passiert?
-      description: Und was hast du stattdessen erwartet?
+      label: What happened?
+      description: And what did you expect instead?
     validations:
       required: true
   - type: textarea
     id: schritte
     attributes:
-      label: Wie kann man es nachstellen?
+      label: How can it be reproduced?
       placeholder: |
         1.
         2.
@@ -22,21 +22,21 @@ body:
   - type: input
     id: geraet
     attributes:
-      label: Gerät und Browser
-      placeholder: "z. B. iPhone 15, Safari, zum Home-Bildschirm hinzugefügt"
+      label: Device and browser
+      placeholder: "e.g. iPhone 15, Safari, added to the home screen"
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: Version
-      description: Falls bekannt, sonst Datum und Uhrzeit
+      description: If known, otherwise date and time
   - type: checkboxes
     id: privat
     attributes:
-      label: Vor dem Absenden
+      label: Before you submit
       options:
-        - label: Hier stehen keine persönlichen Daten (Gesundheitsdaten, Zugangscodes oder Namen), auch nicht in Screenshots
+        - label: There is no personal data here (health data, access codes or names), not in screenshots either
           required: true
-        - label: Ich habe nach einem gleichen Issue gesucht
+        - label: I have searched for an existing issue
           required: true

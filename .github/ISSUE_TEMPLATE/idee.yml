@@ -1,30 +1,30 @@
-name: Vorschlag
-description: Eine neue Funktion oder Verbesserung (feature request, English is fine)
+name: Suggestion
+description: A new feature or improvement
 labels: [enhancement]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Was fehlt dir oder stört dich?
-      description: Beschreib die Situation, nicht nur die Lösung
+      label: What are you missing or what bothers you?
+      description: Describe the situation, not just the solution
     validations:
       required: true
   - type: textarea
     id: vorschlag
     attributes:
-      label: Wie könnte es aussehen?
+      label: What could it look like?
     validations:
       required: true
   - type: textarea
     id: alternativen
     attributes:
-      label: Was hast du sonst überlegt?
+      label: What else have you considered?
   - type: checkboxes
     id: privat
     attributes:
-      label: Vor dem Absenden
+      label: Before you submit
       options:
-        - label: Hier stehen keine persönlichen Daten (Gesundheitsdaten, Zugangscodes oder Namen), auch nicht in Screenshots
+        - label: There is no personal data here (health data, access codes or names), not in screenshots either
           required: true
-        - label: Ich habe nach einem gleichen Issue gesucht
+        - label: I have searched for an existing issue
           required: true

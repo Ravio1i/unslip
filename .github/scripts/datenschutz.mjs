@@ -84,7 +84,7 @@ function main([art, wert]) {
     }
   } else { console.error('Aufruf: datenschutz.mjs --staged | --bereich A..B | --push'); process.exit(2); }
 
-  if (!namen.length) console.log('Hinweis: keine private Namensliste gefunden, Namen werden nicht geprüft (CONTRIBUTING.md, „Persönliche Daten“).');
+  if (!namen.length) console.log('Hinweis: keine private Namensliste gefunden, Namen werden nicht geprüft (CONTRIBUTING.md, „Personal data“).');
   if (!funde.length) return console.log('Datenschutz: nichts gefunden.');
   for (const [ort, f] of new Map(funde.map(x => [x.join(), x])).values()) console.error(`${process.env.GITHUB_ACTIONS ? '::error::' : '  '}${ort}: ${f}`);
   console.error('\nGestoppt: Das darf nicht ins Repo. Bitte entfernen, auch aus schon gemachten Commits, denn die Historie bleibt sichtbar.');

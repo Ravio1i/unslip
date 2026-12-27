@@ -1,18 +1,16 @@
-# Sicherheit
+# Security
 
-*Please report vulnerabilities privately using the link below, English is fine.*
+## Reporting a vulnerability
 
-## Eine Lücke melden
+Please do **not** use an issue or a discussion. Report it privately via [Security > Report a vulnerability](https://github.com/Ravio1i/unslip/security/advisories/new). It helps to know what happens, how to reproduce it, which version is affected and what someone could do with it.
 
-Bitte **nicht** als Issue oder Discussion, sondern vertraulich über [Security > Report a vulnerability](https://github.com/Ravio1i/unslip/security/advisories/new). Hilfreich sind: was passiert, wie man es nachstellt, welche Version und was jemand damit anrichten könnte.
+Unslip is maintained by one person in their spare time. You will usually get a first reply within a week. If you like, you will be credited once it is fixed.
 
-Unslip wird von einer Person in der Freizeit betreut. Eine erste Antwort kommt in der Regel innerhalb einer Woche. Wer möchte, wird nach der Behebung genannt.
+## What is supported
 
-## Was unterstützt wird
+Only the current state of `main` and the latest version. Older versions do not receive fixes.
 
-Nur der aktuelle Stand von `main` und die neueste Version. Ältere Versionen bekommen keine Korrekturen.
+## When testing
 
-## Beim Testen
-
-- Bitte nur mit eigenen Zugängen und einer eigenen, lokalen Kopie.
-- Keine fremden Daten ansehen, verändern oder löschen, keine Lasttests gegen die laufende App.
+- Please use only your own accounts and your own local copy.
+- Do not view, change or delete other people's data, and do not run load tests against the live app.
