@@ -1,5 +1,5 @@
 # Jeder Merge auf main geht sofort nach https://dev.unslip.workers.dev, sobald die Repo-Variable
-# DEV_ENABLED auf true steht (README, Einrichtung).
+# DEV_ENABLED auf true steht (README, One-time setup).
 # Von Hand: dev noch einmal, oder prod auf eine vorhandene Version setzen (auch eine ältere, zum Zurückrollen).
 name: deploy
 

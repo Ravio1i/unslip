@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-Unslip, Aufbau und Betrieb: siehe `README.md`. Texte, Kommentare und Commits auf Deutsch.
+Unslip, Aufbau und Betrieb: siehe `README.md`. Sprache: READMEs, `CONTRIBUTING.md`, `SECURITY.md`, Vorlagen, Commits, Pull Requests, Issues und Release-Notizen auf Englisch, Titel und Text. Texte in der App, Kommentare im Code und ADRs auf Deutsch.
 
-- Änderungen über einen Branch und Pull Request, übernommen per Squash-Merge. Der PR-Titel wird die Commit-Nachricht und muss ein Conventional Commit sein, daraus entstehen Version und Änderungsliste. Für Nutzer verständlich schreiben, z. B. `feat(gym): Pausen zwischen den Sätzen`.
+- Änderungen über einen Branch und Pull Request, übernommen per Squash-Merge. Der PR-Titel wird die Commit-Nachricht und muss ein Conventional Commit sein, daraus entstehen Version und Änderungsliste. Für Nutzer verständlich schreiben, z. B. `feat(gym): add breaks between sets`.
 - `npm test` muss grün sein, jede Änderung am Verhalten bekommt einen Test.
 - `main` geht sofort auf dev, prod (echte Einträge) nur mit einem Release. Ein Merge und ein Release starten nur, wenn Luka es will.
 - Neue Bindungen in `wrangler.jsonc` immer auch unter `env.dev` eintragen, eine Umgebung erbt sie nicht.
@@ -20,5 +20,5 @@ Unslip, Aufbau und Betrieb: siehe `README.md`. Texte, Kommentare und Commits auf
 
 - Vor größerer Arbeit `docs/adr/README.md` lesen, dazu das passende Issue (`gh api repos/Ravio1i/unslip/issues?state=open`).
 - Entscheidungen mit längerer Wirkung (Dienst, Daten, Sicherheit, Geld, Grundprinzip) bekommen eine ADR im selben Pull Request. Den Status „Angenommen“ setzt nur Luka.
-- Was offen bleibt, wird ein Issue mit prüfbaren Punkten unter „Fertig, wenn“, vorher nach einem gleichen suchen. Der Pull Request nennt sein Issue mit „Erledigt #n“, aber nur, wenn alle Punkte erfüllt sind, sonst „Teil von #n“.
+- Was offen bleibt, wird ein Issue mit prüfbaren Punkten unter „Done when“, vorher nach einem gleichen suchen. Der Pull Request nennt sein Issue mit „Closes #n“, aber nur, wenn alle Punkte erfüllt sind, sonst „Part of #n“.
 - Issues, ADRs und Pull Requests so schreiben, dass sie öffentlich werden können: keine Namen, Gesundheitsdaten, Codes oder Geheimnisse.

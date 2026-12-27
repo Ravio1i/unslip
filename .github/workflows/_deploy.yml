@@ -46,7 +46,7 @@ jobs:
             prod) [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "prod gibt es nur mit einer Version vX.Y.Z"; url=https://app.unslip.workers.dev; umgebung= ;;
             *) stop "Unbekannte Umgebung $ZIEL" ;;
           esac
-          [ -n "$TOKEN" ] || stop "Das Secret CLOUDFLARE_API_TOKEN fehlt (README, Abschnitt Einrichtung)"
+          [ -n "$TOKEN" ] || stop "Das Secret CLOUDFLARE_API_TOKEN fehlt (README, Abschnitt One-time setup)"
           echo "URL=$url" >> "$GITHUB_ENV"
           echo "UMGEBUNG=$umgebung" >> "$GITHUB_ENV"
 
