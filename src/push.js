@@ -1,8 +1,8 @@
 // Web Push ohne Inhalt: Der Text wird erst auf dem Handy über /api/next geholt,
 // damit keine Gesundheitsangaben über den Push-Dienst laufen.
+import { b64, unb64 } from './anmeldung.js';
+export { b64, unb64 };
 const te = new TextEncoder();
-export const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-export const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 
 export async function neueSchluessel() {
   const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);

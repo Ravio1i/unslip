@@ -1,20 +1,25 @@
-import { b64, unb64, neueSchluessel, sende } from './push.js';
+import { neueSchluessel, sende } from './push.js';
 import { faellig, uhrBald, uhrMeldung } from './plan.js';
 import { empfiehl, gueltig as zeilenOk } from './ki.js';
 import { TABELLE, an as symptideAn, merkeVor, sende as anSymptide } from './symptide.js';
+import * as Oidc from './oidc.js';
+import { b64, unb64, hash, zufall, Fehler, TABELLEN, mailDa, mailStart, mailPruefe, konto, verbinde, liste, trenne, codeAus } from './anmeldung.js';
 
-const te = new TextEncoder(), TAG = 864e5, SITZUNG = 390 * TAG;
+const TAG = 864e5, SITZUNG = 390 * TAG;
 const json = (o, status = 200, h = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...h } });
-const hash = async s => b64(await crypto.subtle.digest('SHA-256', typeof s === 'string' ? te.encode(s) : s));
-const zufall = n => b64(crypto.getRandomValues(new Uint8Array(n)));
 // Push geht nur an echte Push-Dienste, nicht an beliebige Adressen
 const DIENST = /(^fcm\.googleapis\.com|\.push\.services\.mozilla\.com|\.push\.apple\.com|\.notify\.windows\.com)$/;
 const PFAD = /^(log|meta)\/[\w-]{1,60}$/;
 
-let bereit;
-const schema = db => bereit ??= db.batch([
+const bereit = new WeakMap(); // je Datenbank einmal
+function schema(db) {
+  if (!bereit.has(db)) bereit.set(db, tabellen(db).catch(e => { bereit.delete(db); throw e; }));
+  return bereit.get(db);
+}
+const tabellen = db => db.batch([
   // Wer die App nutzt. start ist der SHA-256 des Startcodes, betreiber = 1 zeigt „Mein Katalog“, symptide = 1 heißt: Einträge
-  // gehen ins Tagebuch Symptide. Neue Personen trägt man nur hier ein, Namen gehören nicht ins Repo
+  // gehen ins Tagebuch Symptide. Von Hand trägt man Personen nur hier ein, Namen gehören nicht ins Repo.
+  // '-' als start oder als code heißt: kein Zugangscode
   'CREATE TABLE IF NOT EXISTS personen(id TEXT PRIMARY KEY, name TEXT NOT NULL, start TEXT NOT NULL, betreiber INTEGER NOT NULL DEFAULT 0, symptide INTEGER NOT NULL DEFAULT 0)',
   'CREATE TABLE IF NOT EXISTS frage(id TEXT PRIMARY KEY, bis INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT NOT NULL)',
@@ -26,19 +31,22 @@ const schema = db => bereit ??= db.batch([
   'CREATE TABLE IF NOT EXISTS pushziele(endpoint TEXT PRIMARY KEY, nutzer TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS meldungen(nutzer TEXT NOT NULL, k TEXT NOT NULL, ms INTEGER NOT NULL, inhalt TEXT NOT NULL, PRIMARY KEY(nutzer, k))',
   TABELLE,
-].map(s => db.prepare(s))).catch(e => { bereit = null; throw e; });
+  ...TABELLEN,
+].map(s => db.prepare(s)));
 
 const keks = req => (req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-s=([\w-]+)/)?.[1];
 const setzeKeks = (v, s) => ({ 'set-cookie': `__Host-s=${v}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${s}` });
-async function neueSitzung(db, ich) {
+// Legt eine Sitzung an und liefert ihren Keks
+async function sitzung(db, ich) {
   const s = zufall(32);
   await db.batch([
     db.prepare('INSERT INTO sitzungen VALUES(?,?,?)').bind(await hash(s), ich, Date.now() + SITZUNG),
     db.prepare('DELETE FROM sitzungen WHERE bis<?').bind(Date.now()),
     db.prepare('DELETE FROM frage WHERE bis<?').bind(Date.now()),
   ]);
-  return json({ in: true, ich }, 200, setzeKeks(s, SITZUNG / 1000));
+  return setzeKeks(s, SITZUNG / 1000);
 }
+const neueSitzung = async (db, ich) => json({ in: true, ich }, 200, await sitzung(db, ich));
 // Kennung der angemeldeten Person oder null
 async function angemeldet(req, env) {
   const s = keks(req);
@@ -96,12 +104,24 @@ const gueltig = (p, d) => PFAD.test(p) && d && typeof d === 'object' && !Array.i
 
 async function api(req, env, ctx) {
   const url = new URL(req.url), db = env.DB, weg = req.method + ' ' + url.pathname.slice(4);
+  const ip = req.headers.get('cf-connecting-ip') || '-', oidc = url.pathname.match(/^\/api\/auth\/(google|apple)\/(start|callback)$/);
+  // Hin zu Google oder Apple und zurück. Der Rückruf von Apple ist ein POST von dessen Seite, ihn schützt der Keks mit dem Zustand
+  if (oidc && req.method === (oidc[2] === 'callback' && oidc[1] === 'apple' ? 'POST' : 'GET')) {
+    await schema(db);
+    const kopf = new Headers({ 'cache-control': 'no-store' });
+    if (oidc[2] === 'start') { const z = await Oidc.start(env, oidc[1], url); kopf.set('location', z.url); kopf.append('set-cookie', z.keks); }
+    else {
+      const z = await Oidc.rueckruf(env, oidc[1], req, url, ip); kopf.set('location', '/?login=' + z.login); kopf.append('set-cookie', z.keks);
+      if (z.nutzer) kopf.append('set-cookie', (await sitzung(db, z.nutzer))['set-cookie']);
+    }
+    return new Response(null, { status: 302, headers: kopf });
+  }
   if (req.method !== 'GET' && req.headers.get('origin') !== url.origin) return json({ fehler: 'herkunft' }, 403);
   await schema(db);
   const body = req.method === 'GET' ? {} : await req.json().catch(() => null) || {};
 
   // Ohne Anmeldung erreichbar, darum gebremst
-  if (['POST /code', 'POST /login/start', 'POST /login'].includes(weg) && env.BREMSE && !(await env.BREMSE.limit({ key: req.headers.get('cf-connecting-ip') || '-' })).success) return json({ fehler: 'zu oft' }, 429);
+  if (['POST /code', 'POST /login/start', 'POST /login', 'POST /auth/email/start', 'POST /auth/email/verify', 'POST /wege/email'].includes(weg) && env.BREMSE && !(await env.BREMSE.limit({ key: ip })).success) return json({ fehler: 'zu oft' }, 429);
   if (weg === 'POST /code') {
     const c = String(body.code || '').toUpperCase().replace(/[^A-Z2-9]/g, '');
     const ich = await werHat(db, c);
@@ -112,8 +132,13 @@ async function api(req, env, ctx) {
     const wer = await pruefePasskey(db, body, url).catch(() => null);
     return wer ? neueSitzung(db, wer) : json({ fehler: 'passkey' }, 401);
   }
+  // Welche Wege es hier gibt. Ohne die Secrets dazu bleibt es beim Zugangscode und dem Passkey
+  if (weg === 'GET /auth/providers') return json({ email: mailDa(env), ...Oidc.verfuegbar(env) });
+  if (weg === 'POST /auth/email/start') return json(await mailStart(env, body, ip));
+  if (weg === 'POST /auth/email/verify') return neueSitzung(db, await konto(env, await mailPruefe(env, body), ip));
   const ich = await angemeldet(req, env);
   if (!ich) return json({ fehler: 'anmelden' }, 401);
+  if (weg === 'GET /ich') return json({ ich }); // nach dem Rückweg von Google oder Apple: Wer ist jetzt angemeldet?
   // Ein noch offenes Fenster der vorher angemeldeten Person darf nichts in dieses Konto schreiben
   if (![null, ich].includes(req.headers.get('x-ich'))) return json({ fehler: 'person' }, 409);
 
@@ -174,7 +199,12 @@ async function api(req, env, ctx) {
       await db.prepare('INSERT OR REPLACE INTO codes VALUES(?,?)').bind(ich, await hash(c)).run();
       return json({ code: c });
     }
-    // Löscht alle Einträge und Einstellungen der Person und meldet sie überall ab. Der Zugangscode gilt weiter
+    case 'GET /wege': return json(await liste(db, ich));
+    case 'POST /wege/verbinden': { const z = await Oidc.start(env, String(body.anbieter), url, ich); return json({ url: z.url }, 200, { 'set-cookie': z.keks }); }
+    case 'POST /wege/email': await verbinde(db, ich, await mailPruefe(env, body)); return json(await liste(db, ich));
+    case 'DELETE /wege': return json(await trenne(db, ich, String(body.anbieter)));
+    case 'POST /code/aus': return json(await codeAus(db, ich));
+    // Löscht alle Einträge und Einstellungen der Person und meldet sie überall ab. Zugangscode und verbundene Wege gelten weiter
     case 'POST /loeschen':
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
       await db.batch(['eintraege', 'meldungen', 'pushziele', 'passkeys', 'sitzungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)).concat(db.prepare('DELETE FROM symptide WHERE EXISTS (SELECT 1 FROM personen WHERE id=? AND symptide=1)').bind(ich)));
@@ -258,7 +288,7 @@ async function erinnere(db, wer, ms) {
 
 export default {
   async fetch(req, env, ctx) {
-    try { return await api(req, env, ctx); } catch (e) { console.log(String(e && e.stack || e)); return json({ fehler: 'server' }, 500); }
+    try { return await api(req, env, ctx); } catch (e) { if (e instanceof Fehler) return json({ fehler: e.fehler }, e.status); console.log(String(e && e.stack || e)); return json({ fehler: 'server' }, 500); }
   },
   scheduled: (_, env, ctx) => ctx.waitUntil(takt(env)),
 };
