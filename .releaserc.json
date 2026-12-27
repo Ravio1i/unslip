@@ -19,10 +19,10 @@
         "preset": "conventionalcommits",
         "presetConfig": {
           "types": [
-            { "type": "feat", "section": "Neu" },
-            { "type": "fix", "section": "Behoben" },
-            { "type": "perf", "section": "Schneller" },
-            { "type": "revert", "section": "Zurückgenommen" },
+            { "type": "feat", "section": "New" },
+            { "type": "fix", "section": "Fixed" },
+            { "type": "perf", "section": "Faster" },
+            { "type": "revert", "section": "Reverted" },
             { "type": "docs", "effect": "hidden" },
             { "type": "chore", "effect": "hidden" },
             { "type": "ci", "effect": "hidden" },
