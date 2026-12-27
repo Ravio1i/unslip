@@ -41,6 +41,10 @@ globalThis.Rueckblick = (() => {
     bild.gut = bild.runden.filter(r => r.besser >= 2 && !r.schlechter && r.besser * 2 > r.n).sort((a, b) => b.besser - a.besser)[0] || null;
     return { aktiv, zeilen, ki, wenig: false, bild };
   }
+  // Jede Angabe zur Stärke für „Verlauf“, auch nach Einheiten. Ohne Schmerz zieht es nirgends hin
+  const angaben = (rows, N) => rows.flatMap(r => r.kind === 'session' ? [r.after, r.later].filter(Boolean).map(a => ({ id: r.id, t: a.t || r.t, lv: a.lv, weit: N.reach(a) }))
+    : r.kind === 'night' || r.kind === 'pain' && (r.level || r.num != null) ? [{ id: r.id, t: r.t, lv: N.lvl(r), weit: N.reach(r), nacht: r.kind === 'night' }] : [])
+    .filter(a => a.lv in LY).map(a => ({ ...a, weit: a.lv === 'keine' ? 0 : a.weit != null && a.weit >= 0 ? a.weit : null }));
   // Raster für den Verlauf: die letzten 7 Tage, heute zuerst, je Tag vier Tageszeiten. Ein Feld nennt den stärksten Schmerz und wie weit es höchstens zieht,
   // ids sind die Einträge dahinter. Ein Feld ohne Eintrag ist null, damit es nie wie schmerzfrei aussieht. N: { lvl, reach }, reach darf null sein
   function raster(rows, N, ms = Date.now()) {
@@ -49,11 +53,19 @@ globalThis.Rueckblick = (() => {
       // Der Eintrag „Nacht“ kommt oft erst morgens und zählt trotzdem zur Nacht
       const z = nacht ? 0 : ZEITEN.findIndex(x => x[1](new Date(t).getHours())), f = tag.felder[z] || (tag.felder[z] = { lv, weit: null, ids: [] });
       if (LY[lv] > LY[f.lv]) f.lv = lv; if (weit != null && weit >= 0) f.weit = Math.max(f.weit ?? 0, weit); if (!f.ids.includes(id)) f.ids.push(id); };
-    for (const r of rows) {
-      if (r.kind === 'session') { for (const a of [r.after, r.later]) if (a) dazu(r.id, a.t || r.t, a.lv, a.lv === 'keine' ? 0 : N.reach(a)); }
-      else if (r.kind === 'night' || r.kind === 'pain' && (r.level || r.num != null)) dazu(r.id, r.t, N.lvl(r), N.reach(r), r.kind === 'night');
-    }
+    for (const a of angaben(rows, N)) dazu(a.id, a.t, a.lv, a.weit, a.nacht);
     return tage;
   }
-  return { AB, ZEITEN, rueck, raster };
+  // Besserung über 4 Wochen, ältester Tag zuerst: je Tag der Schnitt aller Angaben, dazu der Schnitt der letzten 7 Tage als Linie.
+  // Linie erst ab 10 Tagen mit Angaben und nur, wo 4 der 7 Tage welche haben. Eigene Festlegung gegen Zufallsfunde, kein geprüfter Standard
+  const LINIE_AB = 10, FENSTER_AB = 4, schnitt = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  function trend(rows, N, ms = Date.now()) {
+    const heute = tagNr(ms), jetzt = new Date(ms), n = 28, je = Array.from({ length: n }, () => []);
+    for (const a of angaben(rows, N)) { const i = n - 1 - (heute - tagNr(a.t)); if (je[i]) je[i].push(a); }
+    const reihe = f => { const w = je.map(l => l.map(f).filter(x => x != null)), v = w.map(schnitt), genug = v.filter(x => x != null).length >= LINIE_AB;
+      return v.map((x, i) => { const F = v.slice(Math.max(0, i - 6), i + 1).filter(y => y != null); return { v: x, n: w[i].length, linie: genug && F.length >= FENSTER_AB ? schnitt(F) : null }; }); };
+    const woche = (a, b) => { const T = je.slice(a, b).filter(l => l.length); return { von: T.length, schlimm: T.filter(l => l.some(x => LY[x.lv] >= 2)).length }; };
+    return { tage: je.map((_, i) => new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate() - (n - 1 - i))), stark: reihe(a => LY[a.lv]), weit: reihe(a => a.weit), woche: woche(21, 28), davor: woche(14, 21), wenig: je.filter(l => l.length).length < LINIE_AB };
+  }
+  return { AB, ZEITEN, rueck, raster, trend };
 })();
