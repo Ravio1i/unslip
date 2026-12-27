@@ -4,7 +4,7 @@
 globalThis.Rueckblick = (() => {
   const TAG = 864e5, AB = 3, RE = ['ruecken', 'po', 'ober', 'wade', 'fuss'], LY = { keine: 0, leicht: 1, mittel: 2, stark: 3 };
   const tagNr = t => { const d = new Date(t); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / TAG); };
-  const ZEITEN = [['Nachts', h => h < 5], ['Morgens', h => h >= 5 && h < 11], ['Tagsüber', h => h >= 11 && h < 17], ['Abends', h => h >= 17]];
+  const ZEITEN = [['Nachts', h => h < 5, 'Nacht', '0–5'], ['Morgens', h => h >= 5 && h < 11, 'Morgen', '5–11'], ['Tagsüber', h => h >= 11 && h < 17, 'Tag', '11–17'], ['Abends', h => h >= 17, 'Abend', '17–24']];
   const an = n => n === 1 ? 'an 1 Tag' : `an ${n} Tagen`;
   // N: Texte der App { NP, runde, lvl, zug }, tage: 7 oder 30
   function rueck(rows, tage, N, ms = Date.now()) {
@@ -41,5 +41,19 @@ globalThis.Rueckblick = (() => {
     bild.gut = bild.runden.filter(r => r.besser >= 2 && !r.schlechter && r.besser * 2 > r.n).sort((a, b) => b.besser - a.besser)[0] || null;
     return { aktiv, zeilen, ki, wenig: false, bild };
   }
-  return { AB, rueck };
+  // Raster für den Verlauf: die letzten 7 Tage, heute zuerst, je Tag vier Tageszeiten. Ein Feld nennt den stärksten Schmerz und wie weit es höchstens zieht,
+  // ids sind die Einträge dahinter. Ein Feld ohne Eintrag ist null, damit es nie wie schmerzfrei aussieht. N: { lvl, reach }, reach darf null sein
+  function raster(rows, N, ms = Date.now()) {
+    const heute = tagNr(ms), jetzt = new Date(ms), tage = Array.from({ length: 7 }, (_, i) => ({ d: new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate() - i), felder: ZEITEN.map(() => null) }));
+    const dazu = (id, t, lv, weit, nacht) => { const tag = tage[heute - tagNr(t)]; if (!tag || !(lv in LY)) return;
+      // Der Eintrag „Nacht“ kommt oft erst morgens und zählt trotzdem zur Nacht
+      const z = nacht ? 0 : ZEITEN.findIndex(x => x[1](new Date(t).getHours())), f = tag.felder[z] || (tag.felder[z] = { lv, weit: null, ids: [] });
+      if (LY[lv] > LY[f.lv]) f.lv = lv; if (weit != null && weit >= 0) f.weit = Math.max(f.weit ?? 0, weit); if (!f.ids.includes(id)) f.ids.push(id); };
+    for (const r of rows) {
+      if (r.kind === 'session') { for (const a of [r.after, r.later]) if (a) dazu(r.id, a.t || r.t, a.lv, a.lv === 'keine' ? 0 : N.reach(a)); }
+      else if (r.kind === 'night' || r.kind === 'pain' && (r.level || r.num != null)) dazu(r.id, r.t, N.lvl(r), N.reach(r), r.kind === 'night');
+    }
+    return tage;
+  }
+  return { AB, ZEITEN, rueck, raster };
 })();

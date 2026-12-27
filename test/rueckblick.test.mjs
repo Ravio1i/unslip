@@ -36,3 +36,15 @@ test('An die KI gehen nur Regel, Beispiele und Zeilen', async () => {
   assert.equal(a[0], MODELL); assert.equal(a[1].messages.at(-1).content, '1: Abends: 3 von 3 Einträgen mittel oder stark');
   assert.ok(!gueltig([]) && !gueltig(['a\nb']) && !gueltig(['x'.repeat(201)]));
 });
+test('Raster nach Tageszeit: stärkster Schmerz je Feld, Nacht zählt zur Nacht, Leeres bleibt leer', () => {
+  const R = ['ruecken', 'po', 'ober', 'wade', 'fuss'], n = { lvl: r => r.level, reach: r => r.reach ? R.indexOf(r.reach) : null };
+  const rows = [{ id: 'a', kind: 'pain', t: t(0, 7), level: 'leicht', reach: 'fuss' }, { id: 'b', kind: 'pain', t: t(0, 9), level: 'mittel', reach: 'po' }, { id: 'n', ...nacht(0, 'stark', 'bauch') },
+    { id: 's', kind: 'session', t: t(1, 10), after: { lv: 'leicht', reach: 'po', t: t(1, 11) }, later: { lv: 'keine', t: t(1, 17) } }, { id: 'o', kind: 'pain', t: t(6, 23), level: 'leicht' },
+    { id: 'x', kind: 'pain', t: t(7, 12), level: 'stark' }, { id: 'm', kind: 'move', t: t(2, 12) }, { id: 'z', kind: 'note', t: t(2, 12) }, { id: 'l', kind: 'pain', t: t(2, 12) }];
+  const g = globalThis.Rueckblick.raster(rows, n, ms);
+  assert.equal(g.length, 7);
+  assert.deepEqual(g[0].felder, [{ lv: 'stark', weit: null, ids: ['n'] }, { lv: 'mittel', weit: 4, ids: ['a', 'b'] }, null, null]);
+  assert.deepEqual(g[1].felder, [null, null, { lv: 'leicht', weit: 1, ids: ['s'] }, { lv: 'keine', weit: 0, ids: ['s'] }]);
+  assert.deepEqual(g[2].felder, [null, null, null, null]);
+  assert.deepEqual(g[6].felder, [null, null, null, { lv: 'leicht', weit: null, ids: ['o'] }]);
+});
