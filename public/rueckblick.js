@@ -46,20 +46,22 @@ globalThis.Rueckblick = (() => {
     : r.kind === 'night' || r.kind === 'pain' && (r.level || r.num != null) ? [{ id: r.id, t: r.t, lv: N.lvl(r), weit: N.reach(r), nacht: r.kind === 'night' }] : [])
     .filter(a => a.lv in LY).map(a => ({ ...a, weit: a.lv === 'keine' ? 0 : a.weit != null && a.weit >= 0 ? a.weit : null }));
   const schnitt = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
-  // Tageszeit über 4 Wochen: je Tageszeit die Zahl der Tage nach stärkstem Schmerz [kein, leicht, mittel, stark].
+  const letzte = (d, n) => Array.from({ length: n }, (_, i) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - (n - 1 - i)));
+  // Tageszeit über 4 Wochen: je Tageszeit eine Reihe von 28 Tagen, ältester zuerst, mit dem stärksten Schmerz (0 kein bis 3 stark).
+  // Ein Tag ohne Eintrag ist null, damit er nie wie schmerzfrei aussieht.
   // Eine Aussage gibt es erst ab 10 Tagen und nur für Tageszeiten mit 5 Tagen, wenn sie sich im Schnitt um eine halbe Stufe unterscheiden.
   // Was höchstens 0,2 Stufen auseinanderliegt, gilt als gleich. Eigene Festlegung gegen Zufallsfunde, kein geprüfter Standard
   const TAGE_AB = 10, ZEIT_AB = 5;
   function tageszeit(rows, N, ms = Date.now()) {
-    const heute = tagNr(ms), je = ZEITEN.map(() => new Map()), alle = new Set();
-    for (const a of angaben(rows, N)) { const tag = tagNr(a.t), alt = heute - tag; if (alt < 0 || alt >= 28) continue;
+    const heute = tagNr(ms), jetzt = new Date(ms), n = 28, je = ZEITEN.map(() => Array(n).fill(null)), alle = new Set();
+    for (const a of angaben(rows, N)) { const i = n - 1 - (heute - tagNr(a.t)); if (i < 0 || i >= n) continue;
       // Der Eintrag „Nacht“ kommt oft erst morgens und zählt trotzdem zur Nacht
-      const M = je[a.nacht ? 0 : ZEITEN.findIndex(z => z[1](new Date(a.t).getHours()))]; M.set(tag, Math.max(M.get(tag) ?? 0, LY[a.lv])); alle.add(tag); }
-    const zeiten = je.map(M => { const l = [...M.values()]; return { tage: l.length, z: [0, 1, 2, 3].map(k => l.filter(x => x === k).length), schnitt: schnitt(l), genug: l.length >= ZEIT_AB }; });
+      const reihe = je[a.nacht ? 0 : ZEITEN.findIndex(z => z[1](new Date(a.t).getHours()))]; reihe[i] = Math.max(reihe[i] ?? 0, LY[a.lv]); alle.add(i); }
+    const zeiten = je.map(reihe => { const l = reihe.filter(x => x != null); return { reihe, schnitt: schnitt(l), genug: l.length >= ZEIT_AB }; }), tage = letzte(jetzt, n);
     const g = zeiten.map((z, i) => ({ i, s: z.schnitt, ok: z.genug })).filter(z => z.ok), wenig = alle.size < TAGE_AB || g.length < 2;
-    if (wenig) return { zeiten, wenig, schlimm: [], gut: [] };
+    if (wenig) return { tage, zeiten, wenig, schlimm: [], gut: [] };
     const hoch = Math.max(...g.map(z => z.s)), tief = Math.min(...g.map(z => z.s)), klar = hoch - tief >= .5, nah = (w, l) => klar ? l.filter(z => Math.abs(z.s - w) <= .2).map(z => z.i) : [];
-    return { zeiten, wenig, schlimm: nah(hoch, g), gut: nah(tief, g) };
+    return { tage, zeiten, wenig, schlimm: nah(hoch, g), gut: nah(tief, g) };
   }
   // Besserung über 4 Wochen, ältester Tag zuerst: je Tag der Schnitt aller Angaben, dazu der Schnitt der letzten 7 Tage als Linie.
   // Linie erst ab 10 Tagen mit Angaben und nur, wo 4 der 7 Tage welche haben. Eigene Festlegung gegen Zufallsfunde, kein geprüfter Standard
@@ -70,7 +72,7 @@ globalThis.Rueckblick = (() => {
     const reihe = f => { const w = je.map(l => l.map(f).filter(x => x != null)), v = w.map(schnitt), genug = v.filter(x => x != null).length >= LINIE_AB;
       return v.map((x, i) => { const F = v.slice(Math.max(0, i - 6), i + 1).filter(y => y != null); return { v: x, n: w[i].length, linie: genug && F.length >= FENSTER_AB ? schnitt(F) : null }; }); };
     const woche = (a, b) => { const T = je.slice(a, b).filter(l => l.length); return { von: T.length, schlimm: T.filter(l => l.some(x => LY[x.lv] >= 2)).length }; };
-    return { tage: je.map((_, i) => new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate() - (n - 1 - i))), stark: reihe(a => LY[a.lv]), weit: reihe(a => a.weit), woche: woche(21, 28), davor: woche(14, 21), wenig: je.filter(l => l.length).length < LINIE_AB };
+    return { tage: letzte(jetzt, n), stark: reihe(a => LY[a.lv]), weit: reihe(a => a.weit), woche: woche(21, 28), davor: woche(14, 21), wenig: je.filter(l => l.length).length < LINIE_AB };
   }
   return { AB, ZEITEN, rueck, tageszeit, trend };
 })();

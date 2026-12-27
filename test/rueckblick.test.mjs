@@ -36,10 +36,11 @@ test('An die KI gehen nur Regel, Beispiele und Zeilen', async () => {
   assert.equal(a[0], MODELL); assert.equal(a[1].messages.at(-1).content, '1: Abends: 3 von 3 Einträgen mittel oder stark');
   assert.ok(!gueltig([]) && !gueltig(['a\nb']) && !gueltig(['x'.repeat(201)]));
 });
-test('Tageszeit: Tage nach stärkstem Schmerz, Nacht zählt zur Nacht, Aussage nur bei klarem Unterschied', () => {
+test('Tageszeit: stärkster Schmerz je Tag, Nacht zählt zur Nacht, Leeres bleibt leer, Aussage nur bei klarem Unterschied', () => {
   const n = { lvl: r => r.level, reach: () => null }, p = (d, h, level) => ({ id: d + '-' + h, kind: 'pain', t: t(d, h), level }), Z = rows => globalThis.Rueckblick.tageszeit(rows, n, ms), je = (k, f) => Array.from({ length: k }, (_, d) => f(d)).flat();
   const w = Z([p(0, 7, 'leicht'), p(0, 9, 'mittel'), nacht(0, 'stark', 'bauch'), { id: 's', kind: 'session', t: t(1, 10), after: { lv: 'leicht', t: t(1, 11) }, later: { lv: 'keine', t: t(1, 17) } }, p(28, 12, 'stark'), { id: 'm', kind: 'move', t: t(2, 12) }, { id: 'l', kind: 'pain', t: t(2, 12) }]);
-  assert.deepEqual(w.zeiten.map(z => z.z), [[0, 0, 0, 1], [0, 0, 1, 0], [0, 1, 0, 0], [1, 0, 0, 0]]);
+  assert.ok(w.tage.length === 28 && w.zeiten.every(z => z.reihe.length === 28 && z.reihe.slice(0, 26).every(x => x === null)));
+  assert.deepEqual(w.zeiten.map(z => z.reihe.slice(26)), [[null, 3], [null, 2], [1, null], [0, null]]);
   assert.ok(w.wenig && !w.schlimm.length && !w.gut.length && !w.zeiten[0].genug);
   const klar = Z(je(12, d => [nacht(d, 'stark', 'bauch'), p(d, 8, 'mittel'), p(d, 12, 'keine'), p(d, 18, 'leicht')]));
   assert.deepEqual([klar.wenig, klar.schlimm, klar.gut], [false, [0], [2]]);
