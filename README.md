@@ -53,11 +53,11 @@ Already done, listed here in case it has to be set up again:
 3. Repository variables `DEV_ENABLED` and `PROD_ENABLED` set to `true`
 4. Settings > General > Pull Requests: "Pull request title" as the default for squash merges
 
-Still open ([issue #8](https://github.com/Ravio1i/unslip/issues/8)): in the Cloudflare dashboard, disconnect the repository of the Worker `app` under Settings > Builds. The connection would put `main` straight on prod. It points to the deleted former repository, so it does not run.
+Still open ([issue #8](https://github.com/trashures/unslip/issues/8)): in the Cloudflare dashboard, disconnect the repository of the Worker `app` under Settings > Builds. The connection would put `main` straight on prod. It points to the deleted former repository, so it does not run.
 
 ## Contributing
 
-Questions and ideas belong in the [Discussions](https://github.com/Ravio1i/unslip/discussions), bugs in the [Issues](https://github.com/Ravio1i/unslip/issues/new/choose). [CONTRIBUTING.md](CONTRIBUTING.md) explains how to help with development, the [Code of Conduct](CODE_OF_CONDUCT.md) how we treat each other. Please report security vulnerabilities privately, see [SECURITY.md](SECURITY.md). If the app helps you, I appreciate your [support](https://github.com/sponsors/Ravio1i).
+Questions and ideas belong in the [Discussions](https://github.com/trashures/unslip/discussions), bugs in the [Issues](https://github.com/trashures/unslip/issues/new/choose). [CONTRIBUTING.md](CONTRIBUTING.md) explains how to help with development, the [Code of Conduct](CODE_OF_CONDUCT.md) how we treat each other. Please report security vulnerabilities privately, see [SECURITY.md](SECURITY.md). If the app helps you, I appreciate your [support](https://github.com/sponsors/Ravio1i).
 
 Unslip does not replace medical advice. Please see a doctor about severe or new symptoms.
 
