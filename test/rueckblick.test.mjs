@@ -48,3 +48,16 @@ test('Raster nach Tageszeit: stärkster Schmerz je Feld, Nacht zählt zur Nacht,
   assert.deepEqual(g[2].felder, [null, null, null, null]);
   assert.deepEqual(g[6].felder, [null, null, null, { lv: 'leicht', weit: null, ids: ['o'] }]);
 });
+test('Besserung: Schnitt je Tag, Lücken bleiben leer, Linie erst ab 10 Tagen', () => {
+  const R = ['ruecken', 'po', 'ober', 'wade', 'fuss'], n = { lvl: r => r.level, reach: r => r.reach ? R.indexOf(r.reach) : null }, p = (d, h, level, reach) => ({ id: d + '-' + h, kind: 'pain', t: t(d, h), level, reach });
+  const T = rows => globalThis.Rueckblick.trend(rows, n, ms), wenig = T([p(0, 8, 'stark', 'fuss'), p(0, 11, 'leicht', 'po'), p(2, 9, 'keine'), p(28, 9, 'stark', 'fuss')]);
+  assert.equal(wenig.tage.length, 28); assert.ok(wenig.wenig);
+  assert.deepEqual([wenig.stark[27], wenig.stark[26], wenig.stark[25]], [{ v: 2, n: 2, linie: null }, { v: null, n: 0, linie: null }, { v: 0, n: 1, linie: null }]);
+  assert.deepEqual([wenig.weit[27].v, wenig.weit[25].v, wenig.stark[0].v], [2.5, 0, null]);
+  assert.deepEqual([wenig.woche, wenig.davor], [{ von: 2, schlimm: 1 }, { von: 0, schlimm: 0 }]);
+  // 9 Tage reichen nicht, 10 schon. Nach einer langen Lücke bricht die Linie ab
+  const tage = a => a.map(d => p(d, 9, d > 13 ? 'stark' : 'leicht', 'po'));
+  assert.ok(T(tage([0, 1, 2, 3, 4, 20, 21, 22, 23])).stark.every(x => x.linie == null));
+  const g = T(tage([0, 1, 2, 3, 4, 20, 21, 22, 23, 24]));
+  assert.ok(!g.wenig && g.stark[27].linie === 1 && g.stark[6].linie === 3 && g.stark[15].linie == null);
+});
