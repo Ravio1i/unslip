@@ -1,6 +1,6 @@
 # ADR-0008: Unslip steht unter der AGPL-3.0
 
-Status: **Vorgeschlagen** · 2026-12-26 · Issue [#1](https://github.com/Ravio1i/unslip/issues/1)
+Status: **Vorgeschlagen** · 2026-12-26 · Issue [#1](https://github.com/trashures/unslip/issues/1)
 
 ## Kontext
 

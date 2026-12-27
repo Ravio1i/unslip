@@ -6,9 +6,10 @@ Short, one page per decision. The ADRs themselves are in German. New ADR: copy `
 |---|---|---|---|
 | [0001](0001-entscheidungen-und-issues.md) | Decisions are ADRs in the repository, open work is an issue | Accepted |  |
 | [0002](0002-cloudflare-mit-eu-vorgabe.md) | Cloudflare is the platform, data is restricted to the EU | Accepted |  |
-| [0003](0003-open-source-im-privaten-konto.md) | The repository becomes open source with sponsoring and stays in the personal account | Accepted | [#1](https://github.com/Ravio1i/unslip/issues/1) |
+| [0003](0003-open-source-im-privaten-konto.md) | The repository becomes open source with sponsoring and stays in the personal account | Accepted | [#1](https://github.com/trashures/unslip/issues/1) |
 | [0004](0004-dev-und-prod-mit-versionen.md) | Dev gets every merge, prod only releases | Accepted |  |
-| [0005](0005-bezahlmodell.md) | The app costs money, there are no ads | Proposed | [#3](https://github.com/Ravio1i/unslip/issues/3) |
-| [0006](0006-ki-in-der-eu.md) | The AI runs with a provider that processes data in the EU | Proposed | [#6](https://github.com/Ravio1i/unslip/issues/6) |
+| [0005](0005-bezahlmodell.md) | The app costs money, there are no ads | Proposed | [#3](https://github.com/trashures/unslip/issues/3) |
+| [0006](0006-ki-in-der-eu.md) | The AI runs with a provider that processes data in the EU | Proposed | [#6](https://github.com/trashures/unslip/issues/6) |
 | [0007](0007-uebungen-aus-festen-regeln.md) | Exercises come from fixed rules, never from AI | Accepted (recorded later) |  |
-| [0008](0008-lizenz-agpl.md) | Unslip is licensed under the AGPL-3.0 | Proposed | [#1](https://github.com/Ravio1i/unslip/issues/1) |
+| [0008](0008-lizenz-agpl.md) | Unslip is licensed under the AGPL-3.0 | Proposed | [#1](https://github.com/trashures/unslip/issues/1) |
+| [0009](0009-repo-in-der-organisation.md) | The repository moves to the organization `trashures` | Proposed |  |

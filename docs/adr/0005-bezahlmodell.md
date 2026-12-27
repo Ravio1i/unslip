@@ -1,6 +1,6 @@
 # ADR-0005: Die App kostet Geld, Werbung gibt es nicht
 
-Status: **Vorgeschlagen** · 2026-12-25 · Issue [#3](https://github.com/Ravio1i/unslip/issues/3)
+Status: **Vorgeschlagen** · 2026-12-25 · Issue [#3](https://github.com/trashures/unslip/issues/3)
 
 ## Kontext
 
@@ -8,7 +8,7 @@ Die App verarbeitet Gesundheitsdaten. Apple verbietet, solche Daten für Werbung
 
 ## Entscheidung
 
-Die App kostet Geld, als Einmalkauf oder Jahresabo mit kostenloser Probezeit. Warnzeichen und Sicherheitshinweise sind immer frei. Keine Werbung. Verkauft wird erst nach der Klärung der Zweckbestimmung ([#7](https://github.com/Ravio1i/unslip/issues/7)).
+Die App kostet Geld, als Einmalkauf oder Jahresabo mit kostenloser Probezeit. Warnzeichen und Sicherheitshinweise sind immer frei. Keine Werbung. Verkauft wird erst nach der Klärung der Zweckbestimmung ([#7](https://github.com/trashures/unslip/issues/7)).
 
 ## Konsequenzen
 

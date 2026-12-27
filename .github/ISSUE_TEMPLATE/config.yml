@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Question or loose idea
-    url: https://github.com/Ravio1i/unslip/discussions
+    url: https://github.com/trashures/unslip/discussions
     about: For anything that is not a concrete bug or suggestion yet
   - name: Security vulnerability
-    url: https://github.com/Ravio1i/unslip/security/advisories/new
+    url: https://github.com/trashures/unslip/security/advisories/new
     about: Please report privately, never as a public issue
