@@ -1,9 +1,12 @@
 {
   "name": "unslip-release-tools",
   "private": true,
-  "description": "semantic-release für .github/workflows/release.yml, mit eigenem Lockfile. Preset und semantic-release nur zusammen anheben.",
+  "description": "semantic-release für .github/workflows/release.yml, mit eigenem Lockfile. Preset und semantic-release nur zusammen anheben. @semantic-release/npm wird nicht genutzt und zieht ein ganzes npm samt Sicherheitswarnungen mit, darum steht dort ein kleines Paket, das ohnehin dabei ist.",
   "devDependencies": {
     "conventional-changelog-conventionalcommits": "10.4.3",
     "semantic-release": "26.0.3"
+  },
+  "overrides": {
+    "@semantic-release/npm": "npm:@semantic-release/error@4.0.0"
   }
 }
