@@ -1,6 +1,6 @@
 # ADR-0009: Das Repo zieht in die Organisation trashures
 
-Status: **Vorgeschlagen** · 2026-12-27 · ersetzt den Ort aus [ADR-0003](0003-open-source-im-privaten-konto.md)
+Status: **Angenommen** · 2026-12-27 · ersetzt den Ort aus [ADR-0003](0003-open-source-im-privaten-konto.md)
 
 ## Kontext
 
