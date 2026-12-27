@@ -40,7 +40,7 @@ For walks only the end time counts (Android suspends the page while the phone is
 | prod | https://app.unslip.workers.dev | only versions `vX.Y.Z`, real entries |
 
 - Work happens on branches and reaches `main` through a squash-merged pull request. The title is a Conventional Commit in English and determines the version: `feat:` raises the middle number, `fix:` the last one, the others none.
-- Release: Actions > `release` > Run workflow. With `dry_run` it only shows the next version. It only goes to prod once the repository variable `PROD_ENABLED` is set to `true`.
+- Release: Actions > `release` > Run workflow. With `dry_run` it only shows the next version. Without it, the new version goes straight to prod.
 - By hand: Actions > `deploy`, choose environment and version. This is also how to roll back prod to an older version. The database is not rolled back, so only ever add to tables.
 - The running version is shown at `/version.json`. In an emergency from your own machine: `npm run deploy`.
 
@@ -50,8 +50,7 @@ Already done, listed here in case it has to be set up again:
 
 1. Databases, the Workers `dev` and `app` and a separate "Test" login for dev
 2. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write. Workers Editor cannot create a new Worker, that takes `npx wrangler deploy --env dev` by hand
-3. Repository variables `DEV_ENABLED` and `PROD_ENABLED` set to `true`
-4. Settings > General > Pull Requests: "Pull request title" as the default for squash merges
+3. Settings > General > Pull Requests: "Pull request title" as the default for squash merges
 
 Still open ([issue #8](https://github.com/trashures/unslip/issues/8)): in the Cloudflare dashboard, disconnect the repository of the Worker `app` under Settings > Builds. The connection would put `main` straight on prod. It points to the deleted former repository, so it does not run.
 
