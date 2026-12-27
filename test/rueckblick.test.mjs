@@ -36,17 +36,20 @@ test('An die KI gehen nur Regel, Beispiele und Zeilen', async () => {
   assert.equal(a[0], MODELL); assert.equal(a[1].messages.at(-1).content, '1: Abends: 3 von 3 Einträgen mittel oder stark');
   assert.ok(!gueltig([]) && !gueltig(['a\nb']) && !gueltig(['x'.repeat(201)]));
 });
-test('Raster nach Tageszeit: stärkster Schmerz je Feld, Nacht zählt zur Nacht, Leeres bleibt leer', () => {
-  const R = ['ruecken', 'po', 'ober', 'wade', 'fuss'], n = { lvl: r => r.level, reach: r => r.reach ? R.indexOf(r.reach) : null };
-  const rows = [{ id: 'a', kind: 'pain', t: t(0, 7), level: 'leicht', reach: 'fuss' }, { id: 'b', kind: 'pain', t: t(0, 9), level: 'mittel', reach: 'po' }, { id: 'n', ...nacht(0, 'stark', 'bauch') },
-    { id: 's', kind: 'session', t: t(1, 10), after: { lv: 'leicht', reach: 'po', t: t(1, 11) }, later: { lv: 'keine', t: t(1, 17) } }, { id: 'o', kind: 'pain', t: t(6, 23), level: 'leicht' },
-    { id: 'x', kind: 'pain', t: t(7, 12), level: 'stark' }, { id: 'm', kind: 'move', t: t(2, 12) }, { id: 'z', kind: 'note', t: t(2, 12) }, { id: 'l', kind: 'pain', t: t(2, 12) }];
-  const g = globalThis.Rueckblick.raster(rows, n, ms);
-  assert.equal(g.length, 7);
-  assert.deepEqual(g[0].felder, [{ lv: 'stark', weit: null, ids: ['n'] }, { lv: 'mittel', weit: 4, ids: ['a', 'b'] }, null, null]);
-  assert.deepEqual(g[1].felder, [null, null, { lv: 'leicht', weit: 1, ids: ['s'] }, { lv: 'keine', weit: 0, ids: ['s'] }]);
-  assert.deepEqual(g[2].felder, [null, null, null, null]);
-  assert.deepEqual(g[6].felder, [null, null, null, { lv: 'leicht', weit: null, ids: ['o'] }]);
+test('Tageszeit: stärkster Schmerz je Tag, Nacht zählt zur Nacht, Leeres bleibt leer, Aussage nur bei klarem Unterschied', () => {
+  const n = { lvl: r => r.level, reach: () => null }, p = (d, h, level) => ({ id: d + '-' + h, kind: 'pain', t: t(d, h), level }), Z = rows => globalThis.Rueckblick.tageszeit(rows, n, ms), je = (k, f) => Array.from({ length: k }, (_, d) => f(d)).flat();
+  const w = Z([p(0, 7, 'leicht'), p(0, 9, 'mittel'), nacht(0, 'stark', 'bauch'), { id: 's', kind: 'session', t: t(1, 10), after: { lv: 'leicht', t: t(1, 11) }, later: { lv: 'keine', t: t(1, 17) } }, p(28, 12, 'stark'), { id: 'm', kind: 'move', t: t(2, 12) }, { id: 'l', kind: 'pain', t: t(2, 12) }]);
+  assert.ok(w.tage.length === 28 && w.zeiten.every(z => z.reihe.length === 28 && z.reihe.slice(0, 26).every(x => x === null)));
+  assert.deepEqual(w.zeiten.map(z => z.reihe.slice(26)), [[null, 3], [null, 2], [1, null], [0, null]]);
+  assert.ok(w.wenig && !w.schlimm.length && !w.gut.length && !w.zeiten[0].genug);
+  const klar = Z(je(12, d => [nacht(d, 'stark', 'bauch'), p(d, 8, 'mittel'), p(d, 12, 'keine'), p(d, 18, 'leicht')]));
+  assert.deepEqual([klar.wenig, klar.schlimm, klar.gut], [false, [0], [2]]);
+  const gleichauf = Z(je(12, d => [nacht(d, 'stark', 'bauch'), p(d, 8, 'stark'), p(d, 12, 'leicht')]));
+  assert.deepEqual([gleichauf.schlimm, gleichauf.gut], [[0, 1], [2]]);
+  const flach = Z(je(12, d => [nacht(d, 'leicht', 'bauch'), p(d, 8, d < 4 ? 'mittel' : 'leicht'), p(d, 12, 'leicht')]));
+  assert.deepEqual([flach.wenig, flach.schlimm, flach.gut], [false, [], []]);
+  // Eine Tageszeit mit wenigen Tagen zählt nicht für die Aussage
+  assert.deepEqual(Z([...je(12, d => [p(d, 8, 'mittel'), p(d, 12, 'leicht')]), p(0, 18, 'stark')]).schlimm, [1]);
 });
 test('Besserung: Schnitt je Tag, Lücken bleiben leer, Linie erst ab 10 Tagen', () => {
   const R = ['ruecken', 'po', 'ober', 'wade', 'fuss'], n = { lvl: r => r.level, reach: r => r.reach ? R.indexOf(r.reach) : null }, p = (d, h, level, reach) => ({ id: d + '-' + h, kind: 'pain', t: t(d, h), level, reach });
