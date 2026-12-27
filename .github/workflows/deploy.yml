@@ -1,5 +1,5 @@
-# Jeder Merge auf main geht sofort nach https://dev.unslip.workers.dev, sobald die Repo-Variable
-# DEV_ENABLED auf true steht (README, One-time setup).
+# Jeder Merge auf main geht sofort nach https://dev.unslip.workers.dev.
+# In einem Fork startet ein Push keinen Deploy.
 # Von Hand: dev noch einmal, oder prod auf eine vorhandene Version setzen (auch eine ältere, zum Zurückrollen).
 name: deploy
 
@@ -24,7 +24,7 @@ permissions:
 
 jobs:
   deploy:
-    if: github.event_name == 'workflow_dispatch' || vars.DEV_ENABLED == 'true'
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.fork
     uses: ./.github/workflows/_deploy.yml
     with:
       environment: ${{ inputs.environment || 'dev' }}

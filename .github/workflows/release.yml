@@ -2,7 +2,7 @@
 # letzten Version, bestimmt die nächste (feat = minor, fix = patch), setzt den Tag vX.Y.Z und schreibt die
 # Release-Notizen. Ins Repo wird nichts zurückgeschrieben, der Tag ist die Version.
 # Bis 1.0 hebt auch ein Bruch (feat!:) nur minor an. Für 1.0.0 fliegt die Regel "breaking" aus .releaserc.json.
-# Auf Produktion geht die Version erst, wenn die Repo-Variable PROD_ENABLED auf true steht.
+# Danach geht die neue Version sofort auf Produktion.
 name: release
 
 on:
@@ -72,7 +72,7 @@ jobs:
   # Ein Tag, den semantic-release mit dem GITHUB_TOKEN setzt, startet keinen anderen Workflow. Deshalb geht es hier weiter.
   prod:
     needs: release
-    if: needs.release.outputs.tag != '' && vars.PROD_ENABLED == 'true'
+    if: needs.release.outputs.tag != ''
     uses: ./.github/workflows/_deploy.yml
     with:
       environment: prod
