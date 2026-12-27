@@ -1,69 +1,66 @@
 # Unslip
 
-[![Lizenz: AGPL-3.0](https://img.shields.io/badge/Lizenz-AGPL--3.0-blue)](LICENSE) [![Sponsern](https://img.shields.io/badge/Sponsern-GitHub-ea4aaa)](https://github.com/sponsors/Ravio1i)
+[![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue)](LICENSE) [![Sponsor](https://img.shields.io/badge/sponsor-GitHub-ea4aaa)](https://github.com/sponsors/Ravio1i)
 
-*Back exercises with a 3D figure, timer, history and reminders. An installable web app on Cloudflare Workers, in German.*
+Personal back care app: exercise sessions with a 3D figure and timer, history, reminders. An installable web app, itself in German.
+Runs as one Cloudflare Worker with a D1 database (EU) and a cron job that checks for due reminders every minute.
+For walks only the end time counts (Android suspends the page while the phone is locked). It is stored in `meta/uhr`, and the cron job sends a notification at the end.
 
-Persönliche Rücken-App: Übungseinheiten mit 3D-Figur und Timer, Verlauf, Erinnerungen.
-Läuft als ein Cloudflare Worker mit D1-Datenbank (EU) und einem Cron, der jede Minute fällige Erinnerungen prüft.
-Beim Spaziergang zählt nur die Endzeit (Android hält die Seite bei gesperrtem Handy an). Sie steht in `meta/uhr`, und der Cron schickt am Ende eine Mitteilung.
+- `public/` app (no build step), `src/` server
+- `public/gym.js` gym mode: machines, exercises per phase, sources. `npm test` checks that nothing appears before its phase
+- Text styles are at the top of `public/index.html` (`--f1` to `--f4`, weights 400 and 600). Do not add further sizes. Hints `.phin`, warnings `.phin.warn`, suggestions and questions `.auf`, explanations via `klapp()` in app.js, switches `.schalt` with `role="switch"`
+- Profile (`#mehr`): overview of cards `.grp` with rows `pzeile()`, subpages `erinnern`, `musik`, `konto`, `privat` (list `PROF` in app.js)
+- `public/gut.js` "Tut mir gut" (does me good): marked exercises (`meta/gut`) are added to suitable sessions, restrictions take precedence
+- `public/ort.js` office, on the go, sitting only, in bed: which exercises work there and how long the choice applies
+- Preview on "Heute" (Today): `schau()` in app.js shows the suggested session as a swipeable strip with still images from `fig/`
+- Before the start, `frag()` in app.js asks how things are right now (page `vorher`, skipping is always possible). Not when the last entry is less than 15 minutes old, when resuming, during the movement test and under "Gerade schlimm" (bad right now)
+- "Heute": `kopfZeile()` (phase, place, profile), last entry, suggestion, below that `deinTag()` as a timeline. As soon as someone enters something, only the question is shown there (`fragt()`)
+- Buttons: `.go` filled, one per view. All others tinted (`--ctl`) without a border. On the pages in `FUSS` (app.js) the last `.go` is fixed at the bottom and replaces the bar, so those pages need a "Zurück" (back) at the top
+- `public/dauer.js` session length (`meta/dauer`): the slider on "Heute" and under "Einheiten" (sessions; "Nach Zeit", `dFrei()`, where you also choose the phase yourself) builds the session so that it fits the time including side changes and breaks. `dVorrat()` in app.js says what is eligible, mixing follows `X[id].art`. New exercises are included automatically
+- `public/eigen.js` own sessions (`meta/einheiten`): a choice of all exercises and which of them are part of today. A session has several exercises, in many places in the code it is still called "runde"
+- `public/koerper.js` body to paint on: which spot belongs to which body part and which radiation, plus the 3D view. An entry then has `stellen: [{lv, r, p}]`, `level` and `reach` are always derived from it and stored too. Mesh `koerper.bin` from MakeHuman (CC0), built with `werkzeug/koerper.mjs`. The same for all pain questions: `wieStark` in `app.js`
+- New exercise: text in `X` and tip in `TI` (`public/daten.js`), pose in `P` (`public/figur.js`), phase in `UEBUNG` (`public/phase.js`), image `public/fig/<id>.webp` (544 × 384, pose at the end of the movement), kind in `ARTEN`. Circles and jumps: `rk` in `X`, `rund`/`sp`/`loop` in `P`. `test/abwechslung.test.mjs` checks that nothing is missing
+- `ABWECHSELN` in `public/phase.js`: which sessions alternate on "Heute" per phase. The page "Einheiten" shows your own phase and "Beruhigen" (calming) open, the others folded (`phListe` in app.js)
+- `public/musik.js` music via Spotify (Web API, PKCE without a secret). `ID` is the client ID, empty hides everything. Access is kept only on the device, `musik()` in app.js decides when something plays. Redirect after sign-in: `https://app.unslip.workers.dev/`, exactly like this in the Spotify dashboard
+- `public/rueckblick.js` computes the review on the device. `src/ki.js` turns it into everyday recommendations with Workers AI, only after opting in (`meta/ki` `tipps`) and only from these lines. The AI never recommends exercises
+- `src/symptide.js` transfers sessions, pain and nights of the person with `symptide = 1` in `personen` (address: `SYMPTIDE_URL` in `wrangler.jsonc`) to their Symptide diary, updating the same entry on later changes. Pending items are in the table `symptide`. Key: secret `SYMPTIDE_KEY`, the same value as `UNSLIP_KEY` in Symptide, without it the transfer is off
+- `npm run dev` starts it locally, `npm test` checks exercise rules, schedule, push, server (with an in-memory test database) and offline storage
+- The server creates its tables itself. Publishing: see "Versions and deployments"
+- Who uses the app is stored only in the table `personen`, never in the repository: `INSERT INTO personen(id, name, start) VALUES('…', '…', '<SHA-256 of the code, base64url>')`. This takes effect immediately, without a release. Anyone deleted there loses access immediately. Each person has their own code, entries, passkeys and reminders. The code determines who you are.
+- Sign-in: access code, then passkey. The database only holds the SHA-256 of each code. Creating a new code in the app replaces the old one, the new hash is then in the table `codes`. Locked out: delete the person's row there, then `start` from `personen` applies again.
+- `public/daten.js` `NOT`: the warning signs, change them only in this one place. `public/erkunden.js` `pausen`: which exercises pause after an abort or a bad test
+- Sessions are saved immediately at the end (`offen: true`), the answer afterwards goes into the same entry
+- Health data does not belong in this repository.
 
-- `public/` App (ohne Build-Schritt), `src/` Server
-- `public/gym.js` Gym-Modus: Geräte, Übungen je Phase, Quellen. `npm test` prüft, dass nichts vor seiner Phase erscheint
-- Textstile stehen oben in `public/index.html` (`--f1` bis `--f4`, Stärken 400 und 600). Keine weiteren Größen anlegen. Hinweise `.phin`, Warnungen `.phin.warn`, Vorschläge und Fragen `.auf`, Erklärungen über `klapp()` in app.js, Schalter `.schalt` mit `role="switch"`
-- Profil (`#mehr`): Übersicht aus Karten `.grp` mit Zeilen `pzeile()`, Unterseiten `erinnern`, `musik`, `konto`, `privat` (Liste `PROF` in app.js)
-- `public/gut.js` „Tut mir gut“: markierte Übungen (`meta/gut`) kommen in passende Einheiten dazu, Sperren gehen vor
-- `public/ort.js` Büro, Unterwegs, Nur sitzen, Im Bett: welche Übungen dort gehen, wie lange die Auswahl gilt
-- Vorschau auf „Heute“: `schau()` in app.js zeigt die vorgeschlagene Einheit als Streifen zum Wischen, mit stehenden Bildern aus `fig/`
-- Vor dem Start fragt `frag()` in app.js, wie es gerade ist (Seite `vorher`, Überspringen geht immer). Nicht, wenn der letzte Eintrag jünger als 15 Minuten ist, beim Weitermachen, beim Bewegungstest und unter „Gerade schlimm“
-- „Heute“: `kopfZeile()` (Phase, Ort, Profil), letzter Eintrag, Vorschlag, darunter `deinTag()` als Zeitlinie. Sobald jemand etwas einträgt, steht dort nur noch die Frage (`fragt()`)
-- Knöpfe: `.go` gefüllt, einer je Ansicht. Alle anderen getönt (`--ctl`) ohne Rahmen. Auf den Seiten in `FUSS` (app.js) liegt der letzte `.go` fest unten und ersetzt die Leiste, dort braucht es oben ein „Zurück“
-- `public/dauer.js` Dauer der Einheit (`meta/dauer`): der Regler auf „Heute“ und unter „Einheiten“ („Nach Zeit“, `dFrei()`, dort wählt man auch die Phase selbst) stellt die Einheit so zusammen, dass sie samt Seitenwechsel und Pausen in die Zeit passt. Was infrage kommt, sagt `dVorrat()` in app.js, gemischt wird nach `X[id].art`. Neue Übungen kommen von selbst dazu
-- `public/eigen.js` Eigene Einheiten (`meta/einheiten`): Auswahl aller Übungen und welche davon heute mitlaufen. Eine Einheit hat mehrere Übungen, im Code heißt sie an vielen Stellen noch „runde“
-- `public/koerper.js` Körper zum Bemalen: welche Stelle zu welchem Körperteil und zu welcher Ausstrahlung gehört, dazu die 3D-Ansicht. Ein Eintrag hat dann `stellen: [{lv, r, p}]`, `level` und `reach` werden immer daraus mitgespeichert. Netz `koerper.bin` aus MakeHuman (CC0), gebaut mit `werkzeug/koerper.mjs`. Bei allen Schmerzfragen gleich: `wieStark` in `app.js`
-- Neue Übung: Text in `X` und Tipp in `TI` (`public/daten.js`), Pose in `P` (`public/figur.js`), Phase in `UEBUNG` (`public/phase.js`), Bild `public/fig/<Kennung>.webp` (544 × 384, Pose am Ende der Bewegung), Art in `ARTEN`. Kreise und Sprünge: `rk` in `X`, `rund`/`sp`/`loop` in `P`. `test/abwechslung.test.mjs` prüft, dass nichts fehlt
-- `ABWECHSELN` in `public/phase.js`: welche Einheiten sich auf „Heute“ je Phase abwechseln. Die Seite „Einheiten“ zeigt die eigene Phase und „Beruhigen“ offen, die anderen zum Aufklappen (`phListe` in app.js)
-- `public/musik.js` Musik über Spotify (Web API, PKCE ohne Secret). `ID` ist die Client-ID, leer blendet alles aus. Zugang liegt nur auf dem Gerät, `musik()` in app.js entscheidet, wann etwas läuft. Weiterleitung nach der Anmeldung: `https://app.unslip.workers.dev/`, genau so im Spotify-Dashboard
-- `public/rueckblick.js` zählt den Rückblick auf dem Gerät aus. `src/ki.js` macht daraus mit Workers AI Empfehlungen für den Alltag, nur nach Einschalten (`meta/ki` `tipps`) und nur aus diesen Zeilen. Übungen empfiehlt die KI nie
-- `src/symptide.js` übernimmt Einheiten, Schmerz und Nächte der Person mit `symptide = 1` in `personen` (Adresse: `SYMPTIDE_URL` in `wrangler.jsonc`) in ihr Tagebuch Symptide, gleicher Eintrag bei späteren Änderungen. Wartendes liegt in der Tabelle `symptide`. Schlüssel: Secret `SYMPTIDE_KEY`, gleicher Wert wie `UNSLIP_KEY` in Symptide, ohne ihn ist es aus
-- `npm run dev` startet lokal, `npm test` prüft Übungsregeln, Zeitplan, Push, Server (mit Test-Datenbank im Speicher) und den Offline-Speicher
-- Tabellen legt der Server selbst an. Online stellen: siehe „Versionen und Deployments“
-- Wer die App nutzt, steht nur in der Tabelle `personen`, nie im Repo: `INSERT INTO personen(id, name, start) VALUES('…', '…', '<SHA-256 des Codes, base64url>')`. Das wirkt sofort, ohne Release. Wer dort gelöscht wird, kommt sofort nicht mehr hinein. Jede Person hat eigenen Code, eigene Einträge, Passkeys und Erinnerungen. Der Code bestimmt, wer man ist.
-- Anmeldung: Zugangscode, danach Passkey. In der Datenbank steht nur der SHA-256 jedes Codes. Wer in der App einen neuen Code erstellt, ersetzt ihn, der neue Hash steht dann in der Tabelle `codes`. Kein Zugang mehr: Zeile der Person dort löschen, dann gilt wieder `start` aus `personen`.
-- `public/daten.js` `NOT`: die Warnzeichen, nur an dieser einen Stelle ändern. `public/erkunden.js` `pausen`: welche Übungen nach einem Abbruch oder schlechten Test pausieren
-- Einheiten werden am Ende sofort gespeichert (`offen: true`), die Antwort danach kommt in denselben Eintrag
-- Gesundheitsdaten gehören nicht in dieses Repository.
+## Versions and deployments
 
-## Versionen und Deployments
-
-**Heute noch:** Cloudflare Workers Builds stellt jeden Commit auf `main` nach `npm test` direkt auf prod, also auf die echten Einträge. Der folgende Ablauf gilt erst nach „Einmal einrichten“.
-
-| Umgebung | Adresse | Was dort läuft |
+| Environment | Address | What runs there |
 |---|---|---|
-| dev | https://dev.unslip.workers.dev | jeder Merge auf `main`, nur erfundene Einträge |
-| prod | https://app.unslip.workers.dev | nur Versionen `vX.Y.Z`, echte Einträge |
+| dev | https://dev.unslip.workers.dev | every merge to `main`, only made-up entries |
+| prod | https://app.unslip.workers.dev | only versions `vX.Y.Z`, real entries |
 
-- Gearbeitet wird auf Branches, nach `main` geht es per Pull Request mit Squash-Merge. Der Titel ist ein Conventional Commit, daraus entsteht die Version: `feat:` hebt die mittlere Stelle an, `fix:` die letzte, die übrigen keine.
-- Release: Actions > `release` > Run workflow. Mit `dry_run` zeigt es nur die nächste Version. Auf prod geht es erst, wenn die Repo-Variable `PROD_ENABLED` auf `true` steht.
-- Zurückrollen: Actions > `deploy` > `prod` mit einer älteren Version. Die Datenbank geht dabei nicht zurück, Tabellen deshalb nur ergänzen.
-- Welche Version läuft, steht unter `/version.json`. Notfalls von Hand: `npm run deploy`.
+- Work happens on branches and reaches `main` through a squash-merged pull request. The title is a Conventional Commit in English and determines the version: `feat:` raises the middle number, `fix:` the last one, the others none.
+- Release: Actions > `release` > Run workflow. With `dry_run` it only shows the next version. It only goes to prod once the repository variable `PROD_ENABLED` is set to `true`.
+- By hand: Actions > `deploy`, choose environment and version. This is also how to roll back prod to an older version. The database is not rolled back, so only ever add to tables.
+- The running version is shown at `/version.json`. In an emergency from your own machine: `npm run deploy`.
 
-### Einmal einrichten
+### One-time setup
 
-1. Erledigt: Datenbank `unslip-dev` mit EU-Vorgabe, die `database_id` steht in `wrangler.jsonc` unter `env.dev`
-2. Erledigt: eigener Zugang „Test“ für dev, er steht in der Datenbank `unslip-dev`
-3. Repo-Secret `CLOUDFLARE_API_TOKEN`, nur für dieses Cloudflare-Konto, mit den Rechten Workers Editor und D1 Write. Workers Editor legt keinen neuen Worker an: `dev` entsteht mit `npx wrangler deploy --env dev` von Hand
-4. Repo-Variable `DEV_ENABLED` auf `true` setzen und den Stand auf dev prüfen
-5. Im Cloudflare-Dashboard beim Worker `app` unter Settings > Builds die Verbindung zum Repo trennen, auch die Vorschau für andere Branches. Sonst geht `main` weiter direkt auf prod
-6. Repo-Variable `PROD_ENABLED` auf `true` setzen, danach ein Release starten
-7. Settings > General > Pull Requests: beim Squash-Merge „Pull request title“ als Vorgabe wählen
+Already done, listed here in case it has to be set up again:
 
-## Mitmachen
+1. Databases, the Workers `dev` and `app` and a separate "Test" login for dev
+2. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write. Workers Editor cannot create a new Worker, that takes `npx wrangler deploy --env dev` by hand
+3. Repository variables `DEV_ENABLED` and `PROD_ENABLED` set to `true`
+4. Settings > General > Pull Requests: "Pull request title" as the default for squash merges
 
-Fragen und Ideen gehören in die [Discussions](https://github.com/Ravio1i/unslip/discussions), Fehler in die [Issues](https://github.com/Ravio1i/unslip/issues/new/choose). Wie du mitentwickelst, steht in [CONTRIBUTING.md](CONTRIBUTING.md), der Umgang miteinander im [Verhaltenskodex](CODE_OF_CONDUCT.md). Sicherheitslücken bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md). Wenn dir die App hilft, freue ich mich über [Unterstützung](https://github.com/sponsors/Ravio1i).
+Still open ([issue #8](https://github.com/Ravio1i/unslip/issues/8)): in the Cloudflare dashboard, disconnect the repository of the Worker `app` under Settings > Builds. The connection would put `main` straight on prod. It points to the deleted former repository, so it does not run.
 
-Unslip ersetzt keine ärztliche Beratung. Bei starken oder neuen Beschwerden bitte ärztlich abklären lassen.
+## Contributing
 
-## Lizenz
+Questions and ideas belong in the [Discussions](https://github.com/Ravio1i/unslip/discussions), bugs in the [Issues](https://github.com/Ravio1i/unslip/issues/new/choose). [CONTRIBUTING.md](CONTRIBUTING.md) explains how to help with development, the [Code of Conduct](CODE_OF_CONDUCT.md) how we treat each other. Please report security vulnerabilities privately, see [SECURITY.md](SECURITY.md). If the app helps you, I appreciate your [support](https://github.com/sponsors/Ravio1i).
 
-Copyright 2026 Luka (@Ravio1i) und Beitragende. [AGPL-3.0-only](LICENSE). Die Lizenz gibt kein Recht, unter dem Namen dieser App aufzutreten. Three.js steht unter der MIT-Lizenz (`licenses/three-MIT.txt`), die Schrift Figtree unter der SIL Open Font License (`licenses/Figtree-OFL.txt`), das Körpernetz aus MakeHuman unter CC0.
+Unslip does not replace medical advice. Please see a doctor about severe or new symptoms.
+
+## Licence
+
+Copyright 2026 Luka (@Ravio1i) and contributors. [AGPL-3.0-only](LICENSE). The licence does not grant any right to use the name of this app. Three.js is under the MIT licence (`licenses/three-MIT.txt`), the font Figtree under the SIL Open Font License (`licenses/Figtree-OFL.txt`), the body mesh from MakeHuman under CC0.

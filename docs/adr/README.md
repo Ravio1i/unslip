@@ -1,14 +1,14 @@
-# Entscheidungen (ADR)
+# Decisions (ADR)
 
-Kurz, eine Seite pro Entscheidung. Neue ADR: `vorlage.md` kopieren, nächste freie Nummer, hier eintragen. Angenommene nie umschreiben, sondern durch eine neue ersetzen. Bei offenen Entscheidungen steht das Issue dabei.
+Short, one page per decision. The ADRs themselves are in German. New ADR: copy `vorlage.md`, take the next free number, add it here. Never rewrite an accepted one, replace it with a new one. Open decisions link their issue.
 
-| Nr. | Entscheidung | Status | Issue |
+| No. | Decision | Status | Issue |
 |---|---|---|---|
-| [0001](0001-entscheidungen-und-issues.md) | Entscheidungen stehen als ADR im Repo, offene Arbeit als Issue | Angenommen |  |
-| [0002](0002-cloudflare-mit-eu-vorgabe.md) | Cloudflare ist die Basis, Daten liegen mit EU-Vorgabe | Angenommen |  |
-| [0003](0003-open-source-im-privaten-konto.md) | Das Repo wird Open Source mit Sponsoring und bleibt im privaten Konto | Angenommen | [#1](https://github.com/Ravio1i/unslip/issues/1) |
-| [0004](0004-dev-und-prod-mit-versionen.md) | Dev bekommt jeden Merge, prod nur Releases | Angenommen |  |
-| [0005](0005-bezahlmodell.md) | Die App kostet Geld, Werbung gibt es nicht | Vorgeschlagen | [#3](https://github.com/Ravio1i/unslip/issues/3) |
-| [0006](0006-ki-in-der-eu.md) | Die KI läuft bei einem Anbieter mit Verarbeitung in der EU | Vorgeschlagen | [#6](https://github.com/Ravio1i/unslip/issues/6) |
-| [0007](0007-uebungen-aus-festen-regeln.md) | Übungen kommen aus festen Regeln, nie von der KI | Angenommen (nachgetragen) |  |
-| [0008](0008-lizenz-agpl.md) | Unslip steht unter der AGPL-3.0 | Vorgeschlagen | [#1](https://github.com/Ravio1i/unslip/issues/1) |
+| [0001](0001-entscheidungen-und-issues.md) | Decisions are ADRs in the repository, open work is an issue | Accepted |  |
+| [0002](0002-cloudflare-mit-eu-vorgabe.md) | Cloudflare is the platform, data is restricted to the EU | Accepted |  |
+| [0003](0003-open-source-im-privaten-konto.md) | The repository becomes open source with sponsoring and stays in the personal account | Accepted | [#1](https://github.com/Ravio1i/unslip/issues/1) |
+| [0004](0004-dev-und-prod-mit-versionen.md) | Dev gets every merge, prod only releases | Accepted |  |
+| [0005](0005-bezahlmodell.md) | The app costs money, there are no ads | Proposed | [#3](https://github.com/Ravio1i/unslip/issues/3) |
+| [0006](0006-ki-in-der-eu.md) | The AI runs with a provider that processes data in the EU | Proposed | [#6](https://github.com/Ravio1i/unslip/issues/6) |
+| [0007](0007-uebungen-aus-festen-regeln.md) | Exercises come from fixed rules, never from AI | Accepted (recorded later) |  |
+| [0008](0008-lizenz-agpl.md) | Unslip is licensed under the AGPL-3.0 | Proposed | [#1](https://github.com/Ravio1i/unslip/issues/1) |
