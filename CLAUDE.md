@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Unslip, Aufbau und Betrieb: siehe `README.md`. Sprache: READMEs, `CONTRIBUTING.md`, `SECURITY.md`, Vorlagen, Commits, Pull Requests, Issues und Release-Notizen auf Englisch, Titel und Text. Texte in der App, Kommentare im Code und ADRs auf Deutsch.
+Unslip, Aufbau und Betrieb: siehe `README.md`. Sprache: READMEs, `CONTRIBUTING.md`, `SECURITY.md`, Vorlagen, Commits, Branch-Namen, Pull Requests, Issues und Release-Notizen auf Englisch, Titel und Text. Texte in der App, Kommentare im Code und ADRs auf Deutsch.
 
 - Änderungen über einen Branch und Pull Request, übernommen per Squash-Merge. Der PR-Titel wird die Commit-Nachricht und muss ein Conventional Commit sein, daraus entstehen Version und Änderungsliste. Für Nutzer verständlich schreiben, z. B. `feat(gym): add breaks between sets`.
 - `npm test` muss grün sein, jede Änderung am Verhalten bekommt einen Test.

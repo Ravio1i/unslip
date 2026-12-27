@@ -1,6 +1,6 @@
 # Contributing to Unslip
 
-Great that you want to help. Please write issues, pull requests and commits in English. The app itself and the comments in the code are in German.
+Great that you want to help. Please write issues, pull requests, commits and branch names in English. The app itself and the comments in the code are in German.
 
 ## Where to go
 
