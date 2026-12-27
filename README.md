@@ -36,7 +36,7 @@ For walks only the end time counts (Android suspends the page while the phone is
 
 | Environment | Address | What runs there |
 |---|---|---|
-| dev | https://dev.unslip.workers.dev | every merge to `main` once `DEV_ENABLED` is set, only made-up entries |
+| dev | https://dev.unslip.workers.dev | every merge to `main`, only made-up entries |
 | prod | https://app.unslip.workers.dev | only versions `vX.Y.Z`, real entries |
 
 - Work happens on branches and reaches `main` through a squash-merged pull request. The title is a Conventional Commit in English and determines the version: `feat:` raises the middle number, `fix:` the last one, the others none.
@@ -46,13 +46,14 @@ For walks only the end time counts (Android suspends the page while the phone is
 
 ### One-time setup
 
-The databases, the Workers `dev` and `app` and a separate "Test" login for dev exist. The remaining steps are tracked in [issue #8](https://github.com/Ravio1i/unslip/issues/8).
+Already done, listed here in case it has to be set up again:
 
-1. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write. Workers Editor cannot create a new Worker, that takes `npx wrangler deploy --env dev` by hand
-2. Set the repository variable `DEV_ENABLED` to `true` and check the result on dev
-3. In the Cloudflare dashboard, disconnect the repository of the Worker `app` under Settings > Builds. Only the workflows deploy
-4. Set the repository variable `PROD_ENABLED` to `true`, then start a release
-5. Settings > General > Pull Requests: choose "Pull request title" as the default for squash merges
+1. Databases, the Workers `dev` and `app` and a separate "Test" login for dev
+2. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write. Workers Editor cannot create a new Worker, that takes `npx wrangler deploy --env dev` by hand
+3. Repository variables `DEV_ENABLED` and `PROD_ENABLED` set to `true`
+4. Settings > General > Pull Requests: "Pull request title" as the default for squash merges
+
+Still open ([issue #8](https://github.com/Ravio1i/unslip/issues/8)): in the Cloudflare dashboard, disconnect the repository of the Worker `app` under Settings > Builds. The connection would put `main` straight on prod. It points to the deleted former repository, so it does not run.
 
 ## Contributing
 
