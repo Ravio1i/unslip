@@ -713,7 +713,7 @@ const standText=n=>n?(n==1?'1 Eintrag wartet':n+' Einträge warten')+' auf Netz'
 // (e.status), keine Antwort (Netzfehler oder Zeit abgelaufen) und ein Fehler auf dem Gerät selbst.
 // Ohne Antwort kann eine Änderung trotzdem angekommen sein, auch wenn das Netz erst unterwegs wegfiel. Den alten Stand
 // verspricht der Text dann nur mit fest (die Aktion liest nur oder ändert nichts auf dem Server).
-const ohneNetz=()=>navigator.onLine===false,stumm=e=>!!e&&(e instanceof TypeError||e.name=='TimeoutError'||e.name=='AbortError');
+const ohneNetz=()=>navigator.onLine===false,stumm=e=>!!e&&e.art!='geraet'&&(e instanceof TypeError||e.name=='TimeoutError'||e.name=='AbortError');
 const ging=(was,fest)=>(e,vorherOhne)=>vorherOhne?was+' Prüf dein Netz und versuch es nochmal.':e&&e.status?was+' Unslip meldet einen Fehler. Deine Einträge sind sicher, versuch es gleich nochmal.':!stumm(e)?was+' Das hat auf diesem Gerät nicht geklappt. Versuch es nochmal.':fest?was+(ohneNetz()?' Prüf dein Netz und versuch es nochmal.':' Unslip antwortet gerade nicht. Deine Einträge sind sicher, versuch es gleich nochmal.'):(ohneNetz()?'Das Netz ist weg.':'Unslip antwortet gerade nicht.')+' Ob das noch ankam, ist nicht sicher: Schau nach, bevor du es nochmal versuchst.';
 const live=()=>{if($('pl').hidden&&!S.dz&&['heute','verlauf','uebungen'].includes(cur)&&!(cur=='heute'&&(S.q.lv||S.q.st&&S.q.st.length))&&!document.activeElement.matches('textarea'))show()};
 let wasDue=false,warOrt='';setInterval(()=>{if(!da)return;const d=!!due(),o=ortJetzt();if(d!=wasDue||o!=warOrt){wasDue=d;const w=o!=warOrt;warOrt=o;if(cur=='heute'||w)live()}},20000);

@@ -139,7 +139,8 @@ window.Konto = (() => {
     async pushAn() {
       if (await Notification.requestPermission() !== 'granted') throw new Error('blockiert');
       const r = await navigator.serviceWorker.ready, { key } = await ruf('GET', '/push/key');
-      const s = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(key) });
+      // Scheitert das Abo, liegt es am Browser oder seinem Push-Dienst, nicht an unserem Server (art: 'geraet')
+      const s = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64(key) }).catch(e => { throw Object.assign(new Error('abo'), { art: 'geraet', grund: e?.name }); });
       try { await ruf('POST', '/push', { endpoint: s.endpoint }); } catch (e) { await s.unsubscribe().catch(() => {}); throw e; }
       // Eingeschaltet ist es jetzt. Scheitert nur die Test-Nachricht, ist das kein Fehler beim Einschalten
       try { return (await ruf('POST', '/push/test', {})).n; } catch (_) { return 0; }

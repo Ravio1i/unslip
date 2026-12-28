@@ -64,6 +64,9 @@ test('Jede Aktion sagt den Stand: kein Netz, Fehler vom Server, keine Antwort un
   assert.equal(an.ging('Es wurde keine Sicherung gespeichert.',true)(netz,false),'Es wurde keine Sicherung gespeichert. Unslip antwortet gerade nicht. Deine Einträge sind sicher, versuch es gleich nochmal.');
   // Ein Fehler des Browsers (etwa beim Abo für Erinnerungen) ist kein stummer Server
   assert.equal(an.ging('Erinnerungen sind noch aus.',true)(geraet,false),'Erinnerungen sind noch aus. Das hat auf diesem Gerät nicht geklappt. Versuch es nochmal.');
+  // Auch ein Abbruch beim Abo (AbortError vom Push-Dienst des Browsers) kommt vom Gerät: store.js kennzeichnet ihn
+  assert.equal(an.ging('Erinnerungen sind noch aus.',true)(Object.assign(new Error('abo'),{art:'geraet',name:'AbortError'}),false),'Erinnerungen sind noch aus. Das hat auf diesem Gerät nicht geklappt. Versuch es nochmal.');
+  assert.match(store,/pushManager\.subscribe\(\{[^\n]*\}\)\.catch\(e => \{ throw Object\.assign\(new Error\('abo'\), \{ art: 'geraet'/);
   assert.match(app,/const tu=async\(f,x\)=>\{b\.disabled=true;const ohne=ohneNetz\(\);try\{await f\(\)\}catch\(e\)\{say\(typeof x=='function'\?x\(e,ohne\):x\)\}/);
   assert.doesNotMatch(app,/Ging nicht\. Bitte nochmal\./);
   const saetze=[...app.matchAll(/ging\('([^']+)'/g)].map(m=>m[1]);
