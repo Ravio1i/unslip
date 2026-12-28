@@ -14,6 +14,7 @@ For walks only the end time counts (Android suspends the page while the phone is
 - `public/ort.js` office, on the go, sitting only, in bed: which exercises work there and how long the choice applies
 - Preview on "Heute" (Today): `schau()` in app.js shows the suggested session as a swipeable strip with still images from `fig/`
 - Before the start, `frag()` in app.js asks how things are right now (page `vorher`, skipping is always possible). Not when the last entry is less than 15 minutes old, when resuming, during the movement test and under "Gerade schlimm" (bad right now)
+- Ending or aborting during a session always asks once first (`frageAuf()` in app.js, in the gym `sicher()`), and the timer stands still while the question is open in the session player
 - "Heute": `kopfZeile()` (phase, place, profile), last entry, suggestion, below that `deinTag()` as a timeline. As soon as someone enters something, only the question is shown there (`fragt()`)
 - Buttons: `.go` filled, one per view. All others tinted (`--ctl`) without a border. On the pages in `FUSS` (app.js) the last `.go` is fixed at the bottom and replaces the bar, so those pages need a "Zurück" (back) at the top
 - `public/dauer.js` session length (`meta/dauer`): the slider on "Heute" and under "Einheiten" (sessions; "Nach Zeit", `dFrei()`, where you also choose the phase yourself) builds the session so that it fits the time including side changes and breaks. `dVorrat()` in app.js says what is eligible, mixing follows `X[id].art`. New exercises are included automatically
