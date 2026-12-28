@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import '../public/phase.js';
 import '../public/steigern.js';
 import '../public/gym.js';
@@ -47,4 +47,30 @@ test('Steigerung nutzt die Anstrengung pro Übung', () => {
   assert.equal(st().art, 'hoch'); assert.deepEqual(st().neu, { kg: 20, mal: 11, saetze: 2 });
   assert.equal(st({ erlaubt: { hoch: true, gewicht: false } }).art, 'sperre');
   rows.forEach(r => { if (r.last) r.last.thrust = 'passt'; }); assert.equal(st().art, '');
+});
+
+test('Gewicht in der laufenden Einheit: die Zeile steht, solange kein Satz läuft', () => {
+  const { kgZeile, zeigtGewicht, kgLies, dauerText } = globalThis.Gym, e = { ...UEBUNGEN.tragen, last: true, kg: 12.5 };
+  assert.equal(zeigtGewicht(e, { lauf: 0, bis: 0 }), true, 'vor dem Satz');
+  assert.equal(zeigtGewicht(e, { lauf: 0, bis: 123 }), true, 'in der Pause');
+  assert.equal(zeigtGewicht(e, { lauf: 123 }), false, 'nicht, während der Satz läuft');
+  assert.equal(zeigtGewicht({ ...UEBUNGEN.waden }, { lauf: 0 }), false, 'nicht ohne Gewicht');
+  // Zu: die Zahl ist ein Knopf, der das Feld öffnet. Auf: ein Feld für Kommazahlen mit dem letzten Wert
+  const zu = kgZeile(e, false), auf = kgZeile(e, true);
+  assert.match(zu, /<button class="kgzahl" data-gkg [^>]*>12,5 kg<\/button>/); assert.ok(!zu.includes('<input'));
+  assert.match(auf, /<input id="gkg"[^>]*inputmode="decimal"[^>]*value="12,5">/);
+  for (const z of [zu, auf]) { assert.match(z, /Gewicht pro Hantel/); assert.match(z, /data-gst="kg,-2"/); assert.match(z, /data-gst="kg,2"/); }
+  assert.match(kgZeile({ g: [], last: true }, true), /value="0"/);
+  // Das Feld: Komma oder Punkt, Unlesbares ändert nichts
+  assert.equal(kgLies('12,5'), 12.5); assert.equal(kgLies(' 40 '), 40); assert.equal(kgLies('7.25'), 7.25); assert.equal(kgLies('999'), 300); assert.equal(kgLies('0'), 0);
+  for (const x of ['', 'abc', '-5', '12,555', '1e3', '12 kg']) assert.equal(kgLies(x), null, x);
+  // Ab 60 Sekunden steht die Dauer in Minuten
+  assert.equal(dauerText(600), '10 Min.'); assert.equal(dauerText(60), '1 Min.'); assert.equal(dauerText(90), '1,5 Min.'); assert.equal(dauerText(45), '45 s');
+});
+
+test('Die App zeigt die Zeile in der laufenden Einheit und übernimmt das Feld', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), lauf = app.slice(app.indexOf('gymrun(){'), app.indexOf('function gWeiter'));
+  assert.match(lauf, /\$\{Gym\.zeigtGewicht\(e,g\)\?Gym\.kgZeile\(e,S\.gkg==id\):''\}/);
+  assert.match(app, /'gkg'in D\)\{S\.gkg=S\.ex;/);
+  assert.match(app, /const v=Gym\.kgLies\(f\.value\),alt=X\[id\]\.kg\|\|0;if\(v==null\)say\([^)]*\);else if\(v!=alt\)vonHand\(id,'kg',v,v>alt\)/);
 });

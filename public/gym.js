@@ -82,5 +82,23 @@ globalThis.Gym = (() => {
     return { nr, grund: '' };
   }
   const istKraft = id => !!UEBUNGEN[id] && !AUSD.includes(id);
-  return { GERAETE, UEBUNGEN, NIE, Q, plan, stufe, istKraft };
+  // Gewicht aus dem Feld: Komma oder Punkt, höchstens zwei Stellen, 0 bis 300 kg. Unlesbares ändert nichts (null)
+  function kgLies(text) {
+    const t = String(text ?? '').trim().replace(',', '.');
+    if (!/^\d{1,3}(\.\d{0,2})?$/.test(t)) return null;
+    return Math.min(300, +(+t).toFixed(2));
+  }
+  const kgText = kg => String(kg ?? 0).replace('.', ',');
+  // Dauer in der Zeile: ab 60 Sekunden in Minuten
+  const dauerText = s => s >= 60 ? String(+(s / 60).toFixed(1)).replace('.', ',') + ' Min.' : s + ' s';
+  // Die Zeile fürs Gewicht, auf der Seite der Übung und in der laufenden Einheit. Ein Tipp auf die Zahl öffnet das Feld
+  function kgZeile(e, offen) {
+    const n = e.g.includes('hanteln') ? 'Gewicht pro Hantel' : 'Gewicht', d = (e.steig && e.steig.kg) || 1;
+    const mitte = offen ? `<input id="gkg" class="kgfeld" inputmode="decimal" autocomplete="off" enterkeyhint="done" aria-label="${n} in Kilogramm" value="${kgText(e.kg)}">`
+      : `<button class="kgzahl" data-gkg aria-label="${n}: ${kgText(e.kg)} Kilogramm, ändern">${kgText(e.kg)} kg</button>`;
+    return `<div class="st"><span>${n}</span><button data-gst="kg,-${d}" aria-label="${n} weniger">−</button>${mitte}<button data-gst="kg,${d}" aria-label="${n} mehr">+</button></div>`;
+  }
+  // In der laufenden Einheit steht die Zeile, solange kein Satz läuft: vor dem Satz, in der Pause und danach
+  const zeigtGewicht = (e, g) => !!e.last && !g.lauf;
+  return { GERAETE, UEBUNGEN, NIE, Q, plan, stufe, istKraft, kgLies, kgText, dauerText, kgZeile, zeigtGewicht };
 })();
