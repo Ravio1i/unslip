@@ -1,7 +1,8 @@
 import { neueSchluessel, sende } from './push.js';
 import { faellig, uhrBald, uhrMeldung } from './plan.js';
 import { empfiehl, gueltig as zeilenOk } from './ki.js';
-import { TABELLE, an as symptideAn, merkeVor, sende as anSymptide } from './symptide.js';
+import { TABELLEN as WARTET, an as symptideAn, altDa, merkeVor, sende as anSymptide } from './symptide.js';
+import * as Verbindung from './verbindung.js';
 import * as Oidc from './oidc.js';
 import { b64, unb64, hash, zufall, Fehler, TABELLEN, mailDa, mailStart, mailPruefe, konto, verbinde, liste, trenne, codeAus } from './anmeldung.js';
 
@@ -20,7 +21,7 @@ async function schema(db) {
 }
 const tabellen = db => db.batch([
   // Wer die App nutzt. start ist der SHA-256 des Startcodes, betreiber = 1 zeigt „Mein Katalog“, symptide = 1 heißt: Einträge
-  // gehen ins Tagebuch Symptide. Von Hand trägt man Personen nur hier ein, Namen gehören nicht ins Repo.
+  // gehen mit dem gemeinsamen Schlüssel von früher ins Tagebuch Symptide, neue Verbindungen stehen in symptide_verbindung. Von Hand trägt man Personen nur hier ein, Namen gehören nicht ins Repo.
   // '-' als start oder als code heißt: kein Zugangscode
   'CREATE TABLE IF NOT EXISTS personen(id TEXT PRIMARY KEY, name TEXT NOT NULL, start TEXT NOT NULL, betreiber INTEGER NOT NULL DEFAULT 0, symptide INTEGER NOT NULL DEFAULT 0)',
   'CREATE TABLE IF NOT EXISTS frage(id TEXT PRIMARY KEY, bis INTEGER NOT NULL)',
@@ -32,7 +33,8 @@ const tabellen = db => db.batch([
   'CREATE TABLE IF NOT EXISTS passkeys(id TEXT PRIMARY KEY, nutzer TEXT NOT NULL, spki TEXT NOT NULL, alg INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS pushziele(endpoint TEXT PRIMARY KEY, nutzer TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS meldungen(nutzer TEXT NOT NULL, k TEXT NOT NULL, ms INTEGER NOT NULL, inhalt TEXT NOT NULL, PRIMARY KEY(nutzer, k))',
-  TABELLE,
+  ...WARTET,
+  ...Verbindung.TABELLEN,
   ...TABELLEN,
 ].map(s => db.prepare(s)));
 
@@ -139,6 +141,8 @@ async function api(req, env, ctx) {
   if (weg === 'POST /auth/email/start') return json(await mailStart(env, body, ip));
   if (weg === 'POST /auth/email/verify') return neueSitzung(db, await konto(env, await mailPruefe(env, body), ip));
   const ich = await angemeldet(req, env);
+  // Zurück aus Symptide, aufgerufen vom Browser. Code und Zustand verschwinden dabei aus der Adresse
+  if (weg === 'GET /symptide/callback') return new Response(null, { status: 302, headers: { location: '/?symptide=' + await Verbindung.rueckruf(env, ich, url, p => ctx?.waitUntil(p)), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
   if (!ich) return json({ fehler: 'anmelden' }, 401);
   if (weg === 'GET /ich') return json({ ich }); // nach dem Rückweg von Google oder Apple: Wer ist jetzt angemeldet?
   // Ein noch offenes Fenster der vorher angemeldeten Person darf nichts in dieses Konto schreiben
@@ -150,9 +154,9 @@ async function api(req, env, ctx) {
     case 'GET /all': {
       const alle = url.searchParams.has('alles');
       const { results } = await db.prepare(`SELECT path, data FROM eintraege WHERE nutzer=?1 AND (path LIKE 'meta/%' OR path IN (SELECT path FROM eintraege WHERE nutzer=?1 AND path LIKE 'log/%' ORDER BY t DESC LIMIT ${alle ? 100000 : 2000}))`).bind(ich).all();
-      const { name, betreiber, symptide } = await db.prepare('SELECT name, betreiber, symptide FROM personen WHERE id=?').bind(ich).first();
+      const { name, betreiber, symptide, seit } = await db.prepare('SELECT p.name, p.betreiber, p.symptide, v.seit FROM personen p LEFT JOIN symptide_verbindung v ON v.nutzer=p.id WHERE p.id=?').bind(ich).first(), knopf = Verbindung.geht(env);
       // Die Einträge sind schon JSON. Unverändert durchreichen spart Rechenzeit
-      return new Response(`{"ich":${JSON.stringify({ id: ich, name, betreiber: !!betreiber, symptide: symptideAn(env) && !!symptide })},"docs":{${results.map(r => JSON.stringify(r.path) + ':' + r.data).join(',')}}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+      return new Response(`{"ich":${JSON.stringify({ id: ich, name, betreiber: !!betreiber, symptide: altDa(env) && !!symptide || knopf && !!seit, ...(knopf && { symptideKnopf: true, ...(seit && { symptideSeit: seit }) }) })},"docs":{${results.map(r => JSON.stringify(r.path) + ':' + r.data).join(',')}}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
     }
     case 'PUT /doc':
       if (body.teil) {
@@ -205,12 +209,17 @@ async function api(req, env, ctx) {
     case 'POST /wege/verbinden': { const z = await Oidc.start(env, String(body.anbieter), url, ich); return json({ url: z.url }, 200, { 'set-cookie': z.keks }); }
     case 'POST /wege/email': await verbinde(db, ich, await mailPruefe(env, body)); return json(await liste(db, ich));
     case 'DELETE /wege': return json(await trenne(db, ich, String(body.anbieter)));
+    case 'POST /symptide/start': return json(await Verbindung.starte(env, ich, url));
+    case 'DELETE /symptide': return json(await Verbindung.trenne(env, ich));
     case 'POST /code/aus': return json(await codeAus(db, ich));
     // Löscht alle Einträge und Einstellungen der Person und meldet sie überall ab. Zugangscode und verbundene Wege gelten weiter
-    case 'POST /loeschen':
+    case 'POST /loeschen': {
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
-      await db.batch(['eintraege', 'meldungen', 'pushziele', 'passkeys', 'sitzungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)).concat(db.prepare('DELETE FROM symptide WHERE EXISTS (SELECT 1 FROM personen WHERE id=? AND symptide=1)').bind(ich)));
+      const symptideKey = await Verbindung.schluesselVon(env, ich);
+      await db.batch(['eintraege', 'meldungen', 'pushziele', 'passkeys', 'sitzungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)).concat(db.prepare('DELETE FROM symptide WHERE EXISTS (SELECT 1 FROM personen WHERE id=? AND symptide=1)').bind(ich), Verbindung.kontoWeg(db, ich)));
+      if (symptideKey) ctx?.waitUntil(Verbindung.widerrufe(env, symptideKey));
       return json({ ok: true }, 200, setzeKeks('', 0));
+    }
     case 'POST /logout':
       await db.prepare('DELETE FROM sitzungen WHERE id=?').bind(await hash(keks(req))).run();
       return json({ ok: true }, 200, setzeKeks('', 0));

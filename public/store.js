@@ -94,6 +94,9 @@ window.Konto = (() => {
     wege: () => ruf('GET', '/wege'), trenne: anbieter => ruf('DELETE', '/wege', { anbieter }), codeAus: () => ruf('POST', '/code/aus', {}),
     verbinde: async anbieter => (await ruf('POST', '/wege/verbinden', { anbieter })).url,
     mailVerbinden: (challenge, code) => ruf('POST', '/wege/email', { challenge, code }),
+    // Tagebuch Symptide: liefert die Adresse zum Zustimmen. symptideTrennen liefert, ob Symptide davon weiß
+    symptideStart: async () => (await ruf('POST', '/symptide/start', {})).url,
+    async symptideTrennen() { const r = await ruf('DELETE', '/symptide', {}); ich = { ...ich, symptide: false, symptideSeit: undefined }; merke(ICH, ich); return r.abgemeldet; },
     async login() {
       const { challenge } = await ruf('POST', '/login/start', {});
       const c = await navigator.credentials.get({ publicKey: { challenge: unb64(challenge), userVerification: 'required', rpId: location.hostname } });
