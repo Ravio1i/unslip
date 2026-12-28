@@ -107,3 +107,12 @@ test('Der Zugang endet, sobald die Person nicht mehr in der Tabelle steht', asyn
   env.DB.roh.exec("DELETE FROM personen WHERE id='zwei'");
   assert.equal((await ruf('GET /all', null, { s })).st, 401); assert.equal((await ruf('POST /code', { code: 'BBBB' })).st, 401);
 });
+test('Eine abgebrochene erste Anfrage hält die nächsten nicht auf, danach werden die Tabellen nicht nochmal angelegt', async () => {
+  const db = d1(), batch = db.batch.bind(db); let n = 0;
+  db.batch = l => ++n === 1 ? new Promise(() => {}) : batch(l);
+  const hol = () => worker.fetch(new Request(O + '/api/all', { headers: { origin: O } }), { ...env, DB: db });
+  hol();
+  let uhr; const zweite = await Promise.race([hol(), new Promise(ok => { uhr = setTimeout(ok, 1000, { status: 'hängt' }); })]); clearTimeout(uhr);
+  assert.equal(zweite.status, 401);
+  const danach = n; assert.equal((await hol()).status, 401); assert.equal(n, danach);
+});
