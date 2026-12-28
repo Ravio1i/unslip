@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit kommentiert Pull Requests, mehr nicht: Es gibt nichts frei, schreibt nicht in den Code und ist
+# keine Pflichtprüfung (docs/adr/0011). Die Regeln zum Prüfen liest es selbst aus CLAUDE.md.
+language: en-US
+
+reviews:
+  profile: chill
+  # Die Beschreibung des Pull Requests bleibt, wie sie ist, die Zusammenfassung steht im Kommentar
+  high_level_summary_in_walkthrough: true
+  # Fremder, gepackter Code
+  path_filters:
+    - "!public/three.min.js"
+  auto_review:
+    ignore_usernames:
+      - "renovate[bot]"
+      - "dependabot[bot]"
+  # Den Titel prüft schon ci.yml
+  pre_merge_checks:
+    title:
+      mode: "off"
+  # Keine Commits und keine Pull Requests von CodeRabbit
+  finishing_touches:
+    unit_tests:
+      enabled: false
+    autofix:
+      enabled: false
+    fix_ci:
+      enabled: false
+    resolve_merge_conflict:
+      enabled: false
+  tools:
+    # Die Texte der App sind deutsch, die Rechtschreibprüfung meldet dort nur Falsches
+    languagetool:
+      enabled: false
+
+chat:
+  allow_non_org_members: false
+
+issue_enrichment:
+  planning:
+    enabled: false
