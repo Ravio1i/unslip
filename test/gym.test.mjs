@@ -74,3 +74,32 @@ test('Die App zeigt die Zeile in der laufenden Einheit und übernimmt das Feld',
   assert.match(app, /'gkg'in D\)\{S\.gkg=S\.ex;/);
   assert.match(app, /const v=Gym\.kgLies\(f\.value\),alt=X\[id\]\.kg\|\|0;if\(v==null\)say\([^)]*\);else if\(v!=alt\)vonHand\(id,'kg',v,v>alt\)/);
 });
+
+test('ein Tipp auf einen Knopf bei offenem Gewichtsfeld geht nicht verloren', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const teil = app.slice(app.indexOf('let kgDruck=false;'), app.indexOf("document.addEventListener('keydown',e=>{if(e.target.id=='gkg'"));
+  const hoerer = {}, spaeter = [];
+  let gezeichnet = 0, feld = { value: '12,5' };
+  const S = { gkg: 'latzug' }, X = { latzug: { kg: 10 } }, gesetzt = [];
+  const lauf = new Function('S', 'X', 'Gym', '$', 'say', 'vonHand', 'show', 'scrollTo', 'scrollY', 'document', 'setTimeout', teil);
+  lauf(S, X, Gym, () => feld, () => {}, (id, was, v) => { gesetzt.push([id, was, v]); X[id][was] = v; }, () => { gezeichnet++; }, () => {}, 0,
+    { addEventListener: (art, f) => { (hoerer[art] ||= []).push(f); } }, (f) => spaeter.push(f));
+  const los = (art, e) => hoerer[art].forEach((f) => f(e));
+  const knopf = { closest: (s) => (s == 'button' ? {} : null) };
+  // Finger auf dem Plus-Knopf: das Feld verliert den Fokus, der Wert gilt, aber gezeichnet wird noch nicht
+  los('pointerdown', { target: knopf });
+  los('focusout', { target: { id: 'gkg' } });
+  assert.deepEqual(gesetzt, [['latzug', 'kg', 12.5]]);
+  assert.equal(S.gkg, null);
+  assert.equal(gezeichnet, 0);
+  // Finger hoch: erst nach dem Klick wird neu gezeichnet
+  los('pointerup', {});
+  assert.equal(gezeichnet, 0);
+  spaeter.forEach((f) => f());
+  assert.equal(gezeichnet, 1);
+  // Ohne Knopf (Tipp daneben, Enter) wird sofort gezeichnet
+  S.gkg = 'latzug'; feld = { value: '15' };
+  los('focusout', { target: { id: 'gkg' } });
+  assert.equal(gezeichnet, 2);
+  assert.equal(X.latzug.kg, 15);
+});

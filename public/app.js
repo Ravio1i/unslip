@@ -775,7 +775,13 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if('raus'in D)await tu(async()=>{if(db.offen()&&!await db.sync()){say('Erst müssen offene Einträge gesendet werden. Bitte mit Netz nochmal.');return}await db.abmelden();location.replace('/')},ging('Du bist noch angemeldet.'))});
 addEventListener('submit',e=>e.preventDefault());
 // Gewicht aus dem Feld der Gym-Übung: Lesbares wird übernommen, sonst bleibt der alte Wert
-const kgFertig=()=>{const f=$('gkg'),id=S.gkg;if(!f||!id||!X[id])return;S.gkg=null;const v=Gym.kgLies(f.value),alt=X[id].kg||0;if(v==null)say('Bitte eine Zahl bis 300 eintragen, zum Beispiel 12,5.');else if(v!=alt)vonHand(id,'kg',v,v>alt);const y=scrollY;show();scrollTo(0,y)};
+// Ein Tipp auf einen Knopf bei offenem Feld: erst nach dem Klick neu zeichnen, sonst träfe der Klick einen ersetzten Knopf
+let kgDruck=false;
+const kgZeichne=()=>{const y=scrollY;show();scrollTo(0,y)};
+const kgFertig=()=>{const f=$('gkg'),id=S.gkg;if(!f||!id||!X[id])return;S.gkg=null;const v=Gym.kgLies(f.value),alt=X[id].kg||0;if(v==null)say('Bitte eine Zahl bis 300 eintragen, zum Beispiel 12,5.');else if(v!=alt)vonHand(id,'kg',v,v>alt);if(!kgDruck)kgZeichne()};
+const kgLos=()=>{if(!kgDruck)return;kgDruck=false;setTimeout(()=>{if(!S.gkg)kgZeichne()},0)};
+document.addEventListener('pointerdown',e=>{if(S.gkg&&e.target.closest&&e.target.closest('button'))kgDruck=true},true);
+document.addEventListener('pointerup',kgLos);document.addEventListener('pointercancel',kgLos);
 document.addEventListener('focusout',e=>{if(e.target.id=='gkg')kgFertig()});
 document.addEventListener('keydown',e=>{if(e.target.id=='gkg'&&e.key=='Enter'){e.preventDefault();e.target.blur()}});
 document.addEventListener('change',async e=>{const i=e.target;if(i.id=='dau'){db.setze('meta/dauer',{m:Dauer.STUFEN[i.value]});S.dz=0;return}if(i.id=='datei'&&i.files[0]){try{const n=await db.laden(JSON.parse(await i.files[0].text()));say(n+' Einträge geladen.')}catch(f){say(f.message=='person'?'Diese Sicherung gehört einer anderen Person.':f.geladen?`Nur ${f.geladen} von ${f.von} Einträgen geladen. Bitte mit gutem Netz nochmal.`:'Die Datei passt nicht oder es gibt kein Netz.')}i.value=''}});
