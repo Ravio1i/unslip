@@ -1,5 +1,6 @@
 // Welche Erinnerungen sind gerade fällig? Reine Funktion, damit sie testbar bleibt.
-export const STANDARD = { runden: true, slots: ['7:30', '13:00', '20:30'], bewegen: true, von: 9, bis: 20, frage: true };
+// „Kurz bewegen“ ist zu Beginn aus (wie PLAN in public/app.js): bis zu zwölf Mitteilungen am Tag gibt es nur, wenn jemand sie wählt
+export const STANDARD = { runden: true, slots: ['7:30', '13:00', '20:30'], bewegen: false, von: 9, bis: 20, frage: true };
 const TZ = 'Europe/Berlin';
 export function lokal(ms) {
   const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(ms).map(x => [x.type, x.value]));
