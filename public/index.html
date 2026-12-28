@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
 <title>Unslip</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#132b66"><meta name="robots" content="noindex">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-mask.png">
 <script src="/hell.js"></script>
@@ -14,7 +14,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:var(--f3)/1.45 Figtree,system-ui,sans-serif;overflow-x:clip}
-#app{max-width:520px;margin:auto;min-height:100dvh;padding:20px 16px calc(100px + env(safe-area-inset-bottom,0px))}
+#app{max-width:520px;margin:auto;min-height:100dvh;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(100px + env(safe-area-inset-bottom,0px))}
 h1{font-size:var(--f1);line-height:1.08;margin:0 0 6px;font-weight:600}h2{font-size:var(--f2);line-height:1.2;margin:26px 0 10px}p{margin:0 0 12px}h1,h2,b,strong,summary{font-weight:600}h2 small{font-weight:400}
 button{font:600 var(--f3) Figtree,system-ui,sans-serif;min-height:48px;border-radius:14px;border:1.5px solid transparent;background:var(--ctl);color:var(--ink);padding:8px 16px;cursor:pointer}
 button:focus-visible{outline:3px solid var(--or);outline-offset:2px}button:disabled{opacity:.4}
@@ -53,7 +53,7 @@ summary{font-weight:600;font-size:var(--f3);padding:14px 0;cursor:pointer}detail
 .tj{position:relative;display:flex;align-items:center;gap:8px;height:32px;font-size:var(--f4);font-weight:600;color:var(--act)}.tj::after{content:"";flex:1;height:2px;background:var(--act);opacity:.5}
 
 /* Vollbild */
-#pl{position:fixed;inset:0;background:var(--navy);color:#fff;display:flex;flex-direction:column;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));z-index:5}#pl[hidden]{display:none}
+#pl{position:fixed;inset:0;background:var(--navy);color:#fff;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));z-index:5}#pl[hidden]{display:none}
 #pl.up{background:#0e5a4c}#pl.dn{background:#27418a}#pl.sw{background:#5a2f8f}#pl.sw .cue{font-size:var(--f1)}#pf.neu canvas{animation:neu .7s ease-out}@keyframes neu{from{transform:rotateY(180deg);opacity:0}}#pnx.seite img{transform:scaleX(-1)}@media(prefers-reduced-motion:reduce){#pf.neu canvas{animation:none}}
 #pl>*{width:100%;max-width:520px;margin-inline:auto}
 #pmu{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:var(--f4)}#pmu[hidden]{display:none}#pmu span{flex:1}#pmu button{flex:none;min-height:44px;background:none;border-color:#fff5;color:#fff;font-size:var(--f4)}.mli{max-height:50vh;overflow-y:auto;margin-top:8px;border-radius:14px;background:var(--soft)}.mli button{display:block;width:100%;border:0;background:none;text-align:left;font-weight:400;overflow-wrap:anywhere}.mli button[aria-pressed=true]{color:var(--act);font-weight:600}
