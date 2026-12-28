@@ -1,6 +1,6 @@
 # ADR-0011: CodeRabbit kommentiert Pull Requests, entscheidet aber nichts
 
-Status: **Vorgeschlagen** · 2026-12-28
+Status: **Angenommen** · 2026-12-28
 
 ## Kontext
 
