@@ -146,7 +146,8 @@ window.Konto = (() => {
     },
     async pushAus() {
       const s = await abo();
-      if (s) { await ruf('DELETE', '/push', { endpoint: s.endpoint }); await s.unsubscribe(); }
+      // Kennt der Server das Gerät nicht mehr, sind die Erinnerungen aus, auch wenn der Browser sein Abo nicht löst
+      if (s) { await ruf('DELETE', '/push', { endpoint: s.endpoint }); await s.unsubscribe().catch(() => {}); }
     },
   };
 })();

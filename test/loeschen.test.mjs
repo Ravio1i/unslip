@@ -1,16 +1,16 @@
 import test from 'node:test';import assert from 'node:assert/strict';import{readFileSync}from'node:fs';
 // app.js braucht einen Browser, deshalb werden nur diese Funktionen herausgelöst und mit erfundenen Einträgen geprüft
 const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
-const quelle=app.match(/const SCHARF=5000;let geloescht=null;[\s\S]*?\nconst ohneNetz=.*/)[0];
+const quelle=app.match(/const SCHARF=5000;let geloescht=null;[\s\S]*?\nconst ging=.*/)[0];
 const store=readFileSync(new URL('../public/store.js',import.meta.url),'utf8');
-function welt(docs,phase,online=true,voll=false){
+function welt(docs,phase,online=true,voll=false){let profil=false,wartet=0;
   const gesagt=[],db={loesche:p=>{delete docs[p];lies()},setze:(p,d)=>{docs[p]=d;lies();return!voll}},meta={},navigator={onLine:online};let rows=[];
   const lies=()=>{rows.length=0;for(const[p,d]of Object.entries(docs))if(p.startsWith('log/'))rows.push({...d,id:p.slice(4)});meta.phase=docs['meta/phase']};
   if(phase)docs['meta/phase']=phase;lies();
   const Phase={stand:(r,davor)=>({rueck:r.some(x=>x.rueckfall)})},PI={ruhe:{n:'Ruhe'}};
-  const document={querySelector:()=>null};
-  const f=new Function('rows','meta','db','say','Phase','PI','navigator','document',quelle+';return{loescheEintrag,holZurueck,standText,ging}')(rows,meta,db,(...a)=>gesagt.push(a),Phase,PI,navigator,document);
-  return{...f,docs,gesagt}}
+  const zeile={textContent:''},document={querySelector:q=>q=='.stand'&&profil?zeile:null};db.offen=()=>wartet;
+  const f=new Function('rows','meta','db','say','Phase','PI','navigator','document',quelle+';return{loescheEintrag,holZurueck,standText,ging,zeigStand}')(rows,meta,db,(...a)=>gesagt.push(a),Phase,PI,navigator,document);
+  return{...f,docs,gesagt,navigator,zeile,profil:(auf,n)=>{profil=auf;wartet=n}}}
 
 test('Löschen zeigt „Gelöscht.“ mit Rückgängig, und Rückgängig bringt den Eintrag unverändert zurück',()=>{
   const w=welt({'log/a':{t:'2026-12-01T08:00:00Z',kind:'pain',level:'leicht'},'log/b':{t:'2026-12-02T08:00:00Z',kind:'move'}});
@@ -45,13 +45,26 @@ test('Rückgängig überschreibt keine Phase, die inzwischen neu gewählt wurde,
   v.loescheEintrag('a');v.holZurueck();
   assert.deepEqual(v.gesagt.at(-1),['Wieder da. Der Speicher auf dem Handy ist voll. Lass die App mit Netz offen, bis der Eintrag gesendet ist.']);
 });
-test('Jede Aktion sagt den Stand: kein Netz, ein Fehler vom Server und keine Antwort sind drei Fälle',()=>{
-  const netz=new TypeError('Failed to fetch'),nein=Object.assign(new Error('server'),{status:500});
-  assert.equal(welt({},null,false).ging('Nichts gelöscht.')(netz),'Nichts gelöscht. Prüf dein Netz und versuch es nochmal.');
-  assert.equal(welt({},null,true).ging('Nichts gelöscht.')(nein),'Nichts gelöscht. Unslip meldet einen Fehler. Deine Einträge sind sicher, versuch es gleich nochmal.');
-  // Ohne Antwort kann die Änderung angekommen sein: Dann verspricht der Text den alten Stand nicht
-  assert.equal(welt({},null,true).ging('Nichts gelöscht.')(netz),'Unslip antwortet gerade nicht. Ob das noch ankam, ist nicht sicher: Schau gleich nach, bevor du es nochmal versuchst.');
-  assert.equal(welt({},null,true).ging('Es wurde keine Sicherung gespeichert.',true)(netz),'Es wurde keine Sicherung gespeichert. Unslip antwortet gerade nicht. Deine Einträge sind sicher, versuch es gleich nochmal.');
+test('Das offene Profil folgt der Warteschlange: von „1 Eintrag wartet“ zu „Alles gespeichert“',()=>{
+  const w=welt({});
+  w.profil(true,1);w.zeigStand();assert.equal(w.zeile.textContent,'1 Eintrag wartet auf Netz');
+  w.profil(true,0);w.zeigStand();assert.equal(w.zeile.textContent,'Alles gespeichert');
+  w.profil(false,2);w.zeigStand();assert.equal(w.zeile.textContent,'Alles gespeichert'); // andere Seite offen: nichts zu tun, kein Fehler
+});
+test('Jede Aktion sagt den Stand: kein Netz, Fehler vom Server, keine Antwort und Fehler am Gerät sind verschiedene Fälle',()=>{
+  const netz=new TypeError('Failed to fetch'),zeit=Object.assign(new Error('zu spät'),{name:'TimeoutError'}),nein=Object.assign(new Error('server'),{status:500}),geraet=Object.assign(new Error('abo'),{name:'NotAllowedError'});
+  const an=welt({},null,true),aus=welt({},null,false);
+  // Fehlte das Netz schon vorher, ging nichts raus: Der alte Stand ist sicher
+  assert.equal(aus.ging('Nichts gelöscht.')(netz,true),'Nichts gelöscht. Prüf dein Netz und versuch es nochmal.');
+  assert.equal(an.ging('Nichts gelöscht.')(nein,false),'Nichts gelöscht. Unslip meldet einen Fehler. Deine Einträge sind sicher, versuch es gleich nochmal.');
+  // Ohne Antwort kann die Änderung angekommen sein, auch wenn das Netz erst unterwegs wegfiel
+  assert.equal(an.ging('Nichts gelöscht.')(netz,false),'Unslip antwortet gerade nicht. Ob das noch ankam, ist nicht sicher: Schau nach, bevor du es nochmal versuchst.');
+  assert.equal(an.ging('Nichts gelöscht.')(zeit,false),'Unslip antwortet gerade nicht. Ob das noch ankam, ist nicht sicher: Schau nach, bevor du es nochmal versuchst.');
+  assert.equal(aus.ging('Nichts gelöscht.')(netz,false),'Das Netz ist weg. Ob das noch ankam, ist nicht sicher: Schau nach, bevor du es nochmal versuchst.');
+  assert.equal(an.ging('Es wurde keine Sicherung gespeichert.',true)(netz,false),'Es wurde keine Sicherung gespeichert. Unslip antwortet gerade nicht. Deine Einträge sind sicher, versuch es gleich nochmal.');
+  // Ein Fehler des Browsers (etwa beim Abo für Erinnerungen) ist kein stummer Server
+  assert.equal(an.ging('Erinnerungen sind noch aus.',true)(geraet,false),'Erinnerungen sind noch aus. Das hat auf diesem Gerät nicht geklappt. Versuch es nochmal.');
+  assert.match(app,/const tu=async\(f,x\)=>\{b\.disabled=true;const ohne=ohneNetz\(\);try\{await f\(\)\}catch\(e\)\{say\(typeof x=='function'\?x\(e,ohne\):x\)\}/);
   assert.doesNotMatch(app,/Ging nicht\. Bitte nochmal\./);
   const saetze=[...app.matchAll(/ging\('([^']+)'/g)].map(m=>m[1]);
   assert.equal(new Set(saetze).size,8);assert.equal(saetze.length,8);
@@ -70,4 +83,6 @@ test('Teilerfolge werden nicht als Fehlschlag gemeldet',()=>{
   assert.match(app,/war=='an'&&push=='aus'\?' Die Erinnerungen sind jetzt aus\.':''/);
   // Das Profil zeigt den neuen Stand, sobald die Warteschlange sich ändert
   assert.match(app,/live\(\);zeigStand\(\);/);
+  // Hat der Server das Gerät vergessen, sind die Erinnerungen aus, auch wenn der Browser sein Abo behält
+  assert.match(store,/await ruf\('DELETE', '\/push', \{ endpoint: s\.endpoint \}\); await s\.unsubscribe\(\)\.catch\(\(\) => \{\}\);/);
 });

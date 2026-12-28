@@ -709,10 +709,12 @@ function holZurueck(){const g=geloescht;geloescht=null;if(!g)return say('Das geh
 // Was noch auf Netz wartet, steht im Profil
 const zeigStand=()=>{const z=document.querySelector('.stand');if(z)z.textContent=standText(db.offen())};
 const standText=n=>n?(n==1?'1 Eintrag wartet':n+' Einträge warten')+' auf Netz':'Alles gespeichert';
-// Fehlertexte sagen den Stand und trennen drei Fälle: kein Netz, der Server lehnt ab (e.status), keine Antwort.
-// Ohne Antwort kann eine Änderung trotzdem angekommen sein. Den alten Stand verspricht der Text dann nur mit fest
-// (die Aktion liest nur oder ändert nichts auf dem Server).
-const ohneNetz=()=>navigator.onLine===false,ging=(was,fest)=>e=>ohneNetz()?was+' Prüf dein Netz und versuch es nochmal.':e&&e.status?was+' Unslip meldet einen Fehler. Deine Einträge sind sicher, versuch es gleich nochmal.':fest?was+' Unslip antwortet gerade nicht. Deine Einträge sind sicher, versuch es gleich nochmal.':'Unslip antwortet gerade nicht. Ob das noch ankam, ist nicht sicher: Schau gleich nach, bevor du es nochmal versuchst.';
+// Fehlertexte sagen den Stand und trennen vier Fälle: schon vorher kein Netz (nichts ging raus), der Server lehnt ab
+// (e.status), keine Antwort (Netzfehler oder Zeit abgelaufen) und ein Fehler auf dem Gerät selbst.
+// Ohne Antwort kann eine Änderung trotzdem angekommen sein, auch wenn das Netz erst unterwegs wegfiel. Den alten Stand
+// verspricht der Text dann nur mit fest (die Aktion liest nur oder ändert nichts auf dem Server).
+const ohneNetz=()=>navigator.onLine===false,stumm=e=>!!e&&(e instanceof TypeError||e.name=='TimeoutError'||e.name=='AbortError');
+const ging=(was,fest)=>(e,vorherOhne)=>vorherOhne?was+' Prüf dein Netz und versuch es nochmal.':e&&e.status?was+' Unslip meldet einen Fehler. Deine Einträge sind sicher, versuch es gleich nochmal.':!stumm(e)?was+' Das hat auf diesem Gerät nicht geklappt. Versuch es nochmal.':fest?was+(ohneNetz()?' Prüf dein Netz und versuch es nochmal.':' Unslip antwortet gerade nicht. Deine Einträge sind sicher, versuch es gleich nochmal.'):(ohneNetz()?'Das Netz ist weg.':'Unslip antwortet gerade nicht.')+' Ob das noch ankam, ist nicht sicher: Schau nach, bevor du es nochmal versuchst.';
 const live=()=>{if($('pl').hidden&&!S.dz&&['heute','verlauf','uebungen'].includes(cur)&&!(cur=='heute'&&(S.q.lv||S.q.st&&S.q.st.length))&&!document.activeElement.matches('textarea'))show()};
 let wasDue=false,warOrt='';setInterval(()=>{if(!da)return;const d=!!due(),o=ortJetzt();if(d!=wasDue||o!=warOrt){wasDue=d;const w=o!=warOrt;warOrt=o;if(cur=='heute'||w)live()}},20000);
 const daten=()=>{rows=db.sammlung('log').filter(r=>r.t).sort((x,y)=>x.t<y.t?1:-1);const m={};db.sammlung('meta').forEach(({id,...d})=>m[id]=d);meta=m;R.gut.x=gutIds();eigene().forEach(k=>delete R[k]);Eigen.liste(m.einheiten,x=>ALLE.includes(x)).forEach(({id,n,x})=>R[id]={n,d:'',x,v:1});// Nur Zahlen übernehmen, die Werte landen in der Seite
@@ -737,7 +739,8 @@ const bilder=async()=>{try{const c=await caches.open('disk-1');for(const id of[.
 const sicher=(b,t)=>{if(b.dataset.sure)return true;b.dataset.sure=1;(b.querySelector('b')||b).textContent=t;return false};
 const pushNeu=()=>db.pushStatus().then(s=>{if(s!=push){push=s;if(da&&['mehr','erinnern','ende'].includes(cur))show();if(!$('pl').hidden&&rausJetzt())$('pr').textContent=rausText()}},()=>{});
 document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset,P={...PLAN,...(meta.plan||{})};
- const tu=async(f,x)=>{b.disabled=true;try{await f()}catch(e){say(typeof x=='function'?x(e):x)}b.disabled=false};
+ // Die Fehlertexte erfahren, ob das Netz schon vor der Anfrage fehlte: Dann ging sicher nichts raus
+ const tu=async(f,x)=>{b.disabled=true;const ohne=ohneNetz();try{await f()}catch(e){say(typeof x=='function'?x(e,ohne):x)}b.disabled=false};
  const wegFehler=e=>{if(cur=='konto')show();return e.message=='letzter'?'Das ist dein letzter Weg ins Konto. Verbinde erst einen anderen.':Anmelden.fehlerText(e)};
  if('nochmal'in D)los();
  else if(D.anbieter){const n=D.anbieter;
@@ -748,13 +751,13 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if('los'in D){put('meta/start',{t:new Date().toISOString()});daten();go(phase().gewaehlt?'heute':'phase')}
  else if('inst'in D){const e=inst;inst=null;if(e){e.prompt();await e.userChoice.catch(()=>{});zeigInst()}}
  else if('pass'in D)await tu(async()=>{await db.passkey();say('Fertig. Ab jetzt reicht dein Fingerabdruck.')},'Nicht eingerichtet. Deine anderen Wege gehen weiterhin.');
- else if('push'in D&&push!='an')await tu(async()=>{const n=await db.pushAn();push='an';show();say(n?'Test-Nachricht ist unterwegs.':'Eingeschaltet, aber der Test ging nicht raus.')},e=>e.message=='blockiert'?'Bitte Mitteilungen für die App in den Handy-Einstellungen erlauben.':ging('Erinnerungen sind noch aus.',true)(e));
+ else if('push'in D&&push!='an')await tu(async()=>{const n=await db.pushAn();push='an';show();say(n?'Test-Nachricht ist unterwegs.':'Eingeschaltet, aber der Test ging nicht raus.')},(e,o)=>e.message=='blockiert'?'Bitte Mitteilungen für die App in den Handy-Einstellungen erlauben.':ging('Erinnerungen sind noch aus.',true)(e,o));
  else if('push'in D)await tu(async()=>{await db.pushAus();push='aus';show()},ging('Erinnerungen sind noch an.'));
  else if(D.slot||D.uhr||'uhrok'in D){const y=scrollY,s=[...P.slots],i=S.uhr;if(D.slot)S.uhr=+D.slot===i?null:+D.slot;else if(D.uhr&&s[i]){const[k,x]=D.uhr.split(','),m=uMin(s[i]);s[i]=uTxt(k=='h'?+x*60+m%60:Math.floor(m/60)*60+ +x);db.ergaenze('meta/plan',{slots:s})}
   else{S.uhr=null;db.ergaenze('meta/plan',{slots:s.sort((x,z)=>uMin(x)-uMin(z))})}show();scrollTo(0,y);if('uhrok'in D){const n=document.querySelector(`[data-slot="${i}"]`);n&&n.focus({preventScroll:true})}}
  else if(D.zahl){S.uhr=null;const[k,d]=D.zahl.split(','),y=scrollY;if(k=='ziel')db.ergaenze('meta/plan',{ziel:Math.min(12,Math.max(1,ziel()+ +d))});else{const s=P.slots;if(+d>0?s.length<RMAX:s.length>1)db.ergaenze('meta/plan',{slots:+d>0?mehrZeit(s):s.slice(0,-1)})}
   show();scrollTo(0,y);const n=document.querySelector(`[data-zahl="${D.zahl}"]`);n&&!n.disabled&&n.focus({preventScroll:true})}
- else if('mverb'in D)await tu(()=>Musik.verbinde(),e=>e.art=='netz'?'Spotify ist noch nicht verbunden. Der Speicher auf dem Handy ist voll.':ging('Spotify ist noch nicht verbunden.',true)(e));
+ else if('mverb'in D)await tu(()=>Musik.verbinde(),(e,o)=>e.art=='netz'?'Spotify ist noch nicht verbunden. Der Speicher auf dem Handy ist voll.':ging('Spotify ist noch nicht verbunden.',true)(e,o));
  else if('man'in D){Musik.schalte(!Musik.schalter());show()}
  else if('mliste'in D){if(S.ml){S.ml=null;show()}else await tu(async()=>{S.ml=await Musik.listen();show()},e=>{if(e.art=='neu')show();return e.art=='neu'?'Bitte verbinde Spotify neu.':e.art=='gesperrt'?Musik.TEXT.gesperrt:'Keine Verbindung zu Spotify. Bitte nochmal.'})}
  else if(D.mw){const p=(S.ml||[])[D.mw];if(p)Musik.waehleListe(p);S.ml=null;show()}
@@ -765,7 +768,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if('andere'in D){if(sicher(b,'Wirklich alle anderen abmelden?'))await tu(async()=>{await db.andereAbmelden();let t='Alle anderen Geräte sind abgemeldet. Richte den Fingerabdruck neu ein.';
   // Das Abmelden nimmt auch die Erinnerungen dieses Geräts mit. Klappt das Neuanmelden nicht, sind sie aus, abgemeldet ist trotzdem
   if(push=='an')try{await db.pushMelden()}catch(_){push='aus';t+=' Die Erinnerungen sind dabei ausgegangen, schalte sie wieder ein.'}show();say(t)},ging('Die anderen Geräte sind noch angemeldet.'))}
- else if('alles'in D){if(sicher(b,'Wirklich alles löschen? Das geht nicht zurück')){const war=push;await tu(async()=>{try{await db.pushAus();push='aus'}catch(_){}await db.allesLoeschen();location.replace('/')},e=>ging('Nichts gelöscht.')(e)+(war=='an'&&push=='aus'?' Die Erinnerungen sind jetzt aus.':''))}}
+ else if('alles'in D){if(sicher(b,'Wirklich alles löschen? Das geht nicht zurück')){const war=push;await tu(async()=>{try{await db.pushAus();push='aus'}catch(_){}await db.allesLoeschen();location.replace('/')},(e,o)=>ging('Nichts gelöscht.')(e,o)+(war=='an'&&push=='aus'?' Die Erinnerungen sind jetzt aus.':''))}}
  else if('sichern'in D)await tu(async()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(await db.sicherung())],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='unslip-'+new Date().toLocaleDateString('sv')+'.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),5000)},ging('Es wurde keine Sicherung gespeichert.',true));
  else if('laden'in D)$('datei').click();
  else if('raus'in D)await tu(async()=>{if(db.offen()&&!await db.sync()){say('Erst müssen offene Einträge gesendet werden. Bitte mit Netz nochmal.');return}await db.abmelden();location.replace('/')},ging('Du bist noch angemeldet.'))});
