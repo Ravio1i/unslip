@@ -44,26 +44,29 @@ export const merkeVor = (env, ich, path, data) => an(env) && /^log\//.test(path)
 const RUHE = 6e4; // so lange gehört ein Eintrag dem Lauf, der ihn gerade sendet
 export async function sende(env, ms = Date.now()) {
   if (!an(env)) return;
-  const db = env.DB, getrennt = new Set();
-  if (altDa(env)) await db.batch(zieheUm(db));
-  // Höchstens 8 je Lauf: Jeder braucht vier Abfragen, der Gratis-Tarif erlaubt 50 je Aufruf
-  const { results } = await db.prepare(`SELECT w.nutzer, w.path, CASE WHEN ?2 THEN v.schluessel END eigen FROM symptide_wartet w JOIN personen p ON p.id=w.nutzer LEFT JOIN symptide_verbindung v ON v.nutzer=w.nutzer
-    WHERE w.ab<=?1 AND (?2 AND v.schluessel IS NOT NULL OR ?3 AND p.symptide=1) ORDER BY w.ab LIMIT 8`).bind(ms, ja(geht(env)), ja(altDa(env))).all();
-  for (const { nutzer, path, eigen } of results) for (let i = 0; i < 3 && !getrennt.has(nutzer); i++) {
+  const db = env.DB, neu = ja(geht(env)), alt = ja(altDa(env));
+  if (alt) await db.batch(zieheUm(db));
+  // Höchstens 8 je Lauf: Jeder braucht drei Abfragen, der Gratis-Tarif erlaubt 50 je Aufruf
+  const { results } = await db.prepare(`SELECT w.nutzer, w.path FROM symptide_wartet w JOIN personen p ON p.id=w.nutzer LEFT JOIN symptide_verbindung v ON v.nutzer=w.nutzer
+    WHERE w.ab<=?1 AND (?2 AND v.schluessel IS NOT NULL OR ?3 AND p.symptide=1) ORDER BY w.ab LIMIT 8`).bind(ms, neu, alt).all();
+  for (const { nutzer, path } of results) for (let i = 0; i < 3; i++) {
     if (!(await db.prepare('UPDATE symptide_wartet SET ab=? WHERE nutzer=? AND path=? AND ab<=?').bind(ms + RUHE, nutzer, path, ms).run()).meta.changes) break;
-    const z = await db.prepare('SELECT ver, n FROM symptide_wartet WHERE nutzer=? AND path=?').bind(nutzer, path).first();
-    if (!z) break; // gerade getrennt
-    const roh = await db.prepare('SELECT data FROM eintraege WHERE nutzer=? AND path=?').bind(nutzer, path).first('data');
+    // Wohin es geht, wird für jeden Eintrag und jede Fassung neu gelesen: Die Person kann sich inzwischen verbunden oder getrennt haben
+    const z = await db.prepare(`SELECT w.ver, w.n, e.data, CASE WHEN ?3 THEN v.schluessel END eigen, p.symptide FROM symptide_wartet w JOIN personen p ON p.id=w.nutzer
+      LEFT JOIN symptide_verbindung v ON v.nutzer=w.nutzer LEFT JOIN eintraege e ON e.nutzer=w.nutzer AND e.path=w.path WHERE w.nutzer=?1 AND w.path=?2`).bind(nutzer, path, neu).first();
+    if (!z || !z.eigen && !(alt && z.symptide)) break;
     let status = 0;
     try {
-      const url = eigen ? env.SYMPTIDE_APP + '/api/unslip' : env.SYMPTIDE_URL, key = eigen ? await oeffne(env, nutzer, eigen) : env.SYMPTIDE_KEY;
-      status = (await fetch(url, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ id: path.slice(4), data: roh ? wandle(JSON.parse(roh)) : null }) })).status;
+      const url = z.eigen ? env.SYMPTIDE_APP + '/api/unslip' : env.SYMPTIDE_URL, key = z.eigen ? await oeffne(env, nutzer, z.eigen) : env.SYMPTIDE_KEY;
+      status = (await fetch(url, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ id: path.slice(4), data: z.data ? wandle(JSON.parse(z.data)) : null }) })).status;
     } catch (_) {}
     if (status !== 200) console.log('Symptide', status); // nie den Inhalt ins Protokoll
-    // In Symptide getrennt. Hat sich die Person inzwischen neu verbunden, gilt das nur dem alten Schlüssel, und der Eintrag geht später mit dem neuen
-    if (status === 401 && eigen) {
-      getrennt.add(nutzer);
-      if ((await db.prepare('DELETE FROM symptide_verbindung WHERE nutzer=? AND schluessel=?').bind(nutzer, eigen).run()).meta.changes) await db.prepare('DELETE FROM symptide_wartet WHERE nutzer=?').bind(nutzer).run();
+    // In Symptide getrennt: Verbindung und Wartendes zusammen weg. Hat sich die Person inzwischen neu verbunden, gilt das nur dem alten Schlüssel
+    if (status === 401 && z.eigen) {
+      await db.batch([
+        db.prepare('DELETE FROM symptide_wartet WHERE nutzer=?1 AND EXISTS(SELECT 1 FROM symptide_verbindung WHERE nutzer=?1 AND schluessel=?2)').bind(nutzer, z.eigen),
+        db.prepare('DELETE FROM symptide_verbindung WHERE nutzer=? AND schluessel=?').bind(nutzer, z.eigen),
+      ]);
       break;
     }
     if (status !== 200 && status !== 400) { // später nochmal, immer seltener bis einmal pro Stunde
@@ -71,6 +74,6 @@ export async function sende(env, ms = Date.now()) {
       break;
     }
     if ((await db.prepare('DELETE FROM symptide_wartet WHERE nutzer=? AND path=? AND ver=?').bind(nutzer, path, z.ver).run()).meta.changes) break;
-    await db.prepare('UPDATE symptide_wartet SET ab=0 WHERE nutzer=? AND path=?').bind(nutzer, path).run(); // inzwischen geändert: gleich die neue Fassung
+    await db.prepare('UPDATE symptide_wartet SET ab=0 WHERE nutzer=? AND path=?').bind(nutzer, path).run(); // inzwischen geändert oder neu verbunden: gleich nochmal
   }
 }

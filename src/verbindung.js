@@ -5,8 +5,9 @@ import { b64, unb64, hash, zufall, Fehler } from './anmeldung.js';
 
 const te = new TextEncoder(), FRIST = 6e5;
 export const TABELLEN = [
-  // Angefangenes Verbinden, zehn Minuten gültig. zustand ist der SHA-256 von state
-  'CREATE TABLE IF NOT EXISTS symptide_start(zustand TEXT PRIMARY KEY, nutzer TEXT NOT NULL, pruefer TEXT NOT NULL, bis INTEGER NOT NULL)',
+  // Angefangenes Verbinden, zehn Minuten gültig. zustand ist der SHA-256 von state, sitzung die Anmeldung, in der es anfing,
+  // dran = 1, sobald die Person zurück ist
+  'CREATE TABLE IF NOT EXISTS symptide_start(zustand TEXT PRIMARY KEY, nutzer TEXT NOT NULL, sitzung TEXT NOT NULL, pruefer TEXT NOT NULL, bis INTEGER NOT NULL, dran INTEGER NOT NULL DEFAULT 0)',
   // Je Person höchstens eine Verbindung. schluessel ist verschlüsselt und verlässt den Server nur in Richtung Symptide
   'CREATE TABLE IF NOT EXISTS symptide_verbindung(nutzer TEXT PRIMARY KEY, schluessel TEXT NOT NULL, seit INTEGER NOT NULL)',
 ];
@@ -26,52 +27,65 @@ export async function oeffne(env, ich, zu) {
 const rueck = url => url.origin + '/api/symptide/callback';
 const formular = (env, weg, felder) => fetch(`${env.SYMPTIDE_APP}/api/oauth/${weg}`, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(felder).toString() });
 
-// Schritt 1: liefert die Adresse in Symptide, die die App im selben Tab öffnet
-export async function starte(env, ich, url, jetzt = Date.now()) {
+// Schritt 1: liefert die Adresse in Symptide, die die App im selben Tab öffnet. Es gilt nur der neueste Anfang einer Person,
+// so können nie zwei zugleich eine Verbindung speichern
+export async function starte(env, ich, sitzung, url, jetzt = Date.now()) {
   if (!geht(env)) throw new Fehler(503, 'aus');
   const zustand = zufall(32), pruefer = zufall(32), z = new URL(env.SYMPTIDE_APP + '/api/oauth/authorize');
   await env.DB.batch([
-    env.DB.prepare('DELETE FROM symptide_start WHERE bis<?').bind(jetzt),
-    env.DB.prepare('INSERT INTO symptide_start VALUES(?,?,?,?)').bind(await hash(zustand), ich, pruefer, jetzt + FRIST),
+    env.DB.prepare('DELETE FROM symptide_start WHERE bis<? OR nutzer=?').bind(jetzt, ich),
+    env.DB.prepare('INSERT INTO symptide_start(zustand, nutzer, sitzung, pruefer, bis) VALUES(?,?,?,?,?)').bind(await hash(zustand), ich, sitzung, pruefer, jetzt + FRIST),
   ]);
   z.search = new URLSearchParams({ response_type: 'code', client_id: 'unslip', redirect_uri: rueck(url), state: zustand, code_challenge: await hash(pruefer), code_challenge_method: 'S256' });
   return { url: z.href };
 }
 
-// Schritt 2: zurück aus Symptide. Liefert, was die App melden soll. ich ist die Person, die in diesem Browser angemeldet ist, oder null.
-// Nur wer das Verbinden selbst angefangen hat, darf es beenden. Sonst könnte jemand das Tagebuch einer anderen Person an sein eigenes Konto hängen
-export async function rueckruf(env, ich, url, nebenbei, jetzt = Date.now()) {
+// Schritt 2: zurück aus Symptide. Liefert, was die App melden soll. ich ist die Person, die in diesem Browser angemeldet ist, oder null, sitzung ihre Anmeldung.
+// Nur wer das Verbinden selbst in diesem Browser angefangen hat, darf es beenden. Sonst könnte jemand das Tagebuch einer anderen Person an sein eigenes Konto hängen
+export async function rueckruf(env, ich, sitzung, url, nebenbei, jetzt = Date.now()) {
   const db = env.DB, p = url.searchParams, zustand = p.get('state');
   if (!geht(env) || !zustand) return 'fehler';
   if (!ich) return 'anmelden';
   try {
-    const id = await hash(zustand), z = await db.prepare('SELECT nutzer, pruefer, bis FROM symptide_start WHERE zustand=?').bind(id).first();
-    if (!z || (await db.prepare('DELETE FROM symptide_start WHERE zustand=?').bind(id).run()).meta.changes !== 1 || z.nutzer !== ich || z.bis <= jetzt) return 'abgelaufen';
-    if (p.get('error') === 'access_denied') return 'abgebrochen';
-    if (!p.get('code')) return 'fehler';
+    const id = await hash(zustand), z = await db.prepare('SELECT nutzer, sitzung, pruefer, bis FROM symptide_start WHERE zustand=?').bind(id).first(), ende = db.prepare('DELETE FROM symptide_start WHERE zustand=?').bind(id);
+    // dran: Ein Zustand gilt einmal. Die Zeile bleibt stehen, bis die Verbindung gespeichert ist: Trennen, Löschen und ein neuer Anfang
+    // nehmen sie weg, dann darf hier nichts mehr entstehen
+    if (!z || (await db.prepare('UPDATE symptide_start SET dran=1 WHERE zustand=? AND dran=0').bind(id).run()).meta.changes !== 1) return 'abgelaufen';
+    if (z.nutzer !== ich || z.sitzung !== sitzung || z.bis <= jetzt) { await ende.run(); return 'abgelaufen'; }
+    if (!p.get('code')) { await ende.run(); return p.get('error') === 'access_denied' ? 'abgebrochen' : 'fehler'; }
     const r = await formular(env, 'token', { grant_type: 'authorization_code', client_id: 'unslip', code: p.get('code'), redirect_uri: rueck(url), code_verifier: z.pruefer });
     if (r.status !== 200) throw new Error('token ' + r.status);
     const neu = (await r.json()).access_token;
     if (typeof neu !== 'string' || !/^[\w.~+/=-]{20,500}$/.test(neu)) throw new Error('token form');
-    const alt = await schluesselVon(env, ich);
+    let alt, da;
     try {
-      await db.batch([
-        db.prepare('INSERT OR REPLACE INTO symptide_verbindung VALUES(?,?,?)').bind(ich, await verschliesse(env, ich, neu), jetzt),
+      alt = await schluesselVon(env, ich);
+      const zu = await verschliesse(env, ich, neu), nur = 'EXISTS(SELECT 1 FROM symptide_verbindung WHERE nutzer=?1 AND schluessel=?2)';
+      da = (await db.batch([
+        db.prepare('INSERT OR REPLACE INTO symptide_verbindung SELECT nutzer, ?2, ?3 FROM symptide_start WHERE zustand=?1').bind(id, zu, jetzt),
         // Die Verbindung von früher (gemeinsamer Schlüssel) endet hier, sonst ginge jeder Eintrag doppelt. Was noch wartet, zieht mit um
-        ...zieheUm(db, ich), db.prepare('UPDATE personen SET symptide=0 WHERE id=?').bind(ich),
-      ]);
+        ...zieheUm(db, ich, zu), db.prepare(`UPDATE personen SET symptide=0 WHERE id=?1 AND ${nur}`).bind(ich, zu),
+        // Neue Fassung für alles Wartende: Was gerade noch an das vorige Ziel unterwegs ist, gilt damit nicht als hier angekommen
+        db.prepare(`UPDATE symptide_wartet SET ver=ver||'+' WHERE nutzer=?1 AND ${nur}`).bind(ich, zu),
+        ende,
+      ]))[0].meta.changes === 1;
     } catch (e) { nebenbei(widerrufe(env, neu)); throw e; }
+    if (!da) { nebenbei(widerrufe(env, neu)); return 'abgelaufen'; } // inzwischen getrennt, gelöscht oder neu angefangen
     // War es vorher ein anderes Konto in Symptide, gälte dort der alte Schlüssel sonst weiter
     if (alt) nebenbei(widerrufe(env, alt));
     return 'ok';
   } catch (e) { console.error('Symptide verbinden:', e.name === 'Error' ? e.message : e.name); return 'fehler'; } // nie Code oder Schlüssel
 }
 
-// Die Warteschlange von früher (Tabelle symptide) kennt keine Person, sie gehört der mit symptide = 1. Ohne ich für wen auch immer das ist
-export const zieheUm = (db, ich = null) => [
-  db.prepare('INSERT OR IGNORE INTO symptide_wartet SELECT p.id, s.path, s.ver, s.ab, s.n FROM symptide s JOIN personen p ON p.symptide=1 WHERE ?1 IS NULL OR p.id=?1').bind(ich),
-  db.prepare('DELETE FROM symptide WHERE EXISTS(SELECT 1 FROM personen WHERE symptide=1 AND (?1 IS NULL OR id=?1))').bind(ich),
-];
+// Die Warteschlange von früher (Tabelle symptide) kennt keine Person, sie gehört der mit symptide = 1. Mit ich nur, wenn sie dieser Person gehört
+// und deren neue Verbindung (zu) wirklich gespeichert ist
+export const zieheUm = (db, ich = null, zu = null) => {
+  const wer = 'p.symptide=1 AND (?1 IS NULL OR p.id=?1 AND EXISTS(SELECT 1 FROM symptide_verbindung v WHERE v.nutzer=?1 AND v.schluessel=?2))';
+  return [
+    db.prepare(`INSERT OR IGNORE INTO symptide_wartet SELECT p.id, s.path, s.ver, s.ab, s.n FROM symptide s JOIN personen p ON ${wer}`).bind(ich, zu),
+    db.prepare(`DELETE FROM symptide WHERE EXISTS(SELECT 1 FROM personen p WHERE ${wer})`).bind(ich, zu),
+  ];
+};
 
 // Der Schlüssel im Klartext, null ohne Verbindung oder wenn er sich nicht mehr lesen lässt
 export async function schluesselVon(env, ich) {

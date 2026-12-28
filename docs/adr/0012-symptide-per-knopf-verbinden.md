@@ -15,6 +15,8 @@ Im Profil gibt es die Seite „Symptide“ mit einem Knopf zum Verbinden und Tre
 - Symptide bekommt Gesundheitsdaten von jeder Person, die sich verbindet, und nur von ihr. Die Seite sagt vor dem Verbinden, was übertragen wird, zugestimmt wird in Symptide.
 - Den Knopf gibt es erst mit dem Secret `SYMPTIDE_SECRET`. So kann der Code auf prod liegen, bevor das Verbinden dort freigegeben ist.
 - Die Rückkehr aus Symptide gilt nur für die Person, die das Verbinden in diesem Browser angefangen hat. Öffnet das iPhone Symptide getrennt von der App auf dem Startbildschirm, kann das scheitern. Das ist noch nicht ausprobiert.
+- Trennen, alles Löschen und ein neuer Anfang brechen ein laufendes Verbinden ab. Antwortet Symptide beim Trennen nicht, sagt die App, dass man es dort nachholen muss.
+- Versionen von vor dieser Entscheidung kennen die neuen Tabellen nicht. Sind Personen verbunden, geht das Zurückrollen nur mit den Schritten im README.
 - Ältere Einträge werden nicht nachgetragen.
 - Trennt die Person in Symptide, erfährt Unslip es erst beim nächsten Eintrag (Antwort 401) und löscht dann Schlüssel und Wartendes.
 - Die Verbindung von früher läuft weiter, bis sich die Person neu verbindet. Dabei wird `personen.symptide` auf 0 gesetzt, sonst ginge jeder Eintrag doppelt.

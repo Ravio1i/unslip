@@ -142,7 +142,7 @@ async function api(req, env, ctx) {
   if (weg === 'POST /auth/email/verify') return neueSitzung(db, await konto(env, await mailPruefe(env, body), ip));
   const ich = await angemeldet(req, env);
   // Zurück aus Symptide, aufgerufen vom Browser. Code und Zustand verschwinden dabei aus der Adresse
-  if (weg === 'GET /symptide/callback') return new Response(null, { status: 302, headers: { location: '/?symptide=' + await Verbindung.rueckruf(env, ich, url, p => ctx?.waitUntil(p)), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+  if (weg === 'GET /symptide/callback') return new Response(null, { status: 302, headers: { location: '/?symptide=' + await Verbindung.rueckruf(env, ich, ich && await hash(keks(req)), url, p => ctx?.waitUntil(p)), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
   if (!ich) return json({ fehler: 'anmelden' }, 401);
   if (weg === 'GET /ich') return json({ ich }); // nach dem Rückweg von Google oder Apple: Wer ist jetzt angemeldet?
   // Ein noch offenes Fenster der vorher angemeldeten Person darf nichts in dieses Konto schreiben
@@ -209,7 +209,7 @@ async function api(req, env, ctx) {
     case 'POST /wege/verbinden': { const z = await Oidc.start(env, String(body.anbieter), url, ich); return json({ url: z.url }, 200, { 'set-cookie': z.keks }); }
     case 'POST /wege/email': await verbinde(db, ich, await mailPruefe(env, body)); return json(await liste(db, ich));
     case 'DELETE /wege': return json(await trenne(db, ich, String(body.anbieter)));
-    case 'POST /symptide/start': return json(await Verbindung.starte(env, ich, url));
+    case 'POST /symptide/start': return json(await Verbindung.starte(env, ich, await hash(keks(req)), url));
     case 'DELETE /symptide': return json(await Verbindung.trenne(env, ich));
     case 'POST /code/aus': return json(await codeAus(db, ich));
     // Löscht alle Einträge und Einstellungen der Person und meldet sie überall ab. Zugangscode und verbundene Wege gelten weiter
@@ -217,8 +217,8 @@ async function api(req, env, ctx) {
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
       const symptideKey = await Verbindung.schluesselVon(env, ich);
       await db.batch(['eintraege', 'meldungen', 'pushziele', 'passkeys', 'sitzungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)).concat(db.prepare('DELETE FROM symptide WHERE EXISTS (SELECT 1 FROM personen WHERE id=? AND symptide=1)').bind(ich), Verbindung.kontoWeg(db, ich)));
-      if (symptideKey) ctx?.waitUntil(Verbindung.widerrufe(env, symptideKey));
-      return json({ ok: true }, 200, setzeKeks('', 0));
+      // Weiß Symptide davon nichts, muss die Person dort selbst trennen: Den Schlüssel gibt es hier nicht mehr
+      return json({ ok: true, ...(symptideKey && !await Verbindung.widerrufe(env, symptideKey) && { symptideOffen: true }) }, 200, setzeKeks('', 0));
     }
     case 'POST /logout':
       await db.prepare('DELETE FROM sitzungen WHERE id=?').bind(await hash(keks(req))).run();

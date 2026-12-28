@@ -12,13 +12,14 @@ const sha = x => createHash('sha256').update(x).digest('base64url'), schmerz = (
 // Ein nachgestelltes Symptide: gibt Codes und Schlüssel aus und merkt sich, was ankommt
 async function aufbau(mehr = {}) {
   const env = { DB: d1(), SYMPTIDE_APP: APP, SYMPTIDE_SECRET: 'g'.repeat(32), ...mehr }, sql = (q, ...w) => env.DB.roh.prepare(q).all(...w);
-  const sy = { codes: new Map(), gilt: new Map(), post: [], weg: [], token: null, status: null, waehrend: null, nr: 0 };
+  const sy = { codes: new Map(), gilt: new Map(), post: [], weg: [], token: null, beimTausch: null, status: null, waehrend: null, nr: 0 };
   globalThis.fetch = async (url, o) => {
     const js = (x, status = 200) => new Response(JSON.stringify(x), { status }), key = o.headers.authorization?.slice(7);
-    if (url === ALT) { sy.post.push({ key, alt: true, ...JSON.parse(o.body) }); return js({}); }
+    if (url === ALT) { const w = sy.waehrend; sy.waehrend = null; await w?.(); sy.post.push({ key, alt: true, ...JSON.parse(o.body) }); return js({}); }
     const p = new URLSearchParams(o.body);
     if (url === APP + '/api/oauth/token') {
       if (sy.token) return sy.token(js);
+      const w = sy.beimTausch; sy.beimTausch = null; await w?.();
       const z = sy.codes.get(p.get('code')); sy.codes.delete(p.get('code'));
       if (!z || p.get('grant_type') !== 'authorization_code' || p.get('client_id') !== 'unslip' || p.get('redirect_uri') !== RUECK || sha(p.get('code_verifier')) !== z.challenge) return js({ error: 'invalid_grant' }, 400);
       const k = `schluessel-${++sy.nr}-`.padEnd(43, 'x'); sy.gilt.set(k, z.wer); return js({ access_token: k, token_type: 'Bearer', scope: 'eintraege:schreiben' });
@@ -123,6 +124,48 @@ test('Alles löschen trennt auch Symptide, nur für diese Person', async () => {
   assert.equal((await ruf('POST /loeschen', { sicher: 'ja' }, a)).st, 200); assert.deepEqual([...sy.gilt.values()], ['B']);
   assert.deepEqual(sql('SELECT nutzer FROM symptide_verbindung').map(x => x.nutzer), ['b']); assert.equal(sql('SELECT * FROM symptide_start').length, 0);
 });
+test('Alles löschen sagt, wenn Symptide vom Trennen nichts weiß', async () => {
+  const { sy, verbinde, ruf, a, b } = await aufbau(); await verbinde(a, 'A'); await verbinde(b, 'B');
+  assert.deepEqual((await ruf('POST /loeschen', { sicher: 'ja' }, a)).o, { ok: true }); sy.status = 0;
+  assert.deepEqual((await ruf('POST /loeschen', { sicher: 'ja' }, b)).o, { ok: true, symptideOffen: true });
+});
+test('Trennen oder alles löschen, während Symptide den Schlüssel ausgibt: Es bleibt keine Verbindung und kein gültiger Schlüssel', async () => {
+  for (const [weg, body] of [['DELETE /symptide', {}], ['POST /loeschen', { sicher: 'ja' }]]) {
+    const { sql, sy, verbinde, ruf, a } = await aufbau(); sy.beimTausch = () => ruf(weg, body, a);
+    assert.equal(await verbinde(a, 'A'), '/?symptide=abgelaufen'); assert.equal(sql('SELECT * FROM symptide_verbindung').length, 0); assert.equal(sy.gilt.size, 0);
+  }
+});
+test('Zwei Anfänge derselben Person: Nur der neueste zählt, kein Schlüssel bleibt unbemerkt gültig', async () => {
+  const { sql, sy, start, zustimmen, zurueck, verbinde, a } = await aufbau();
+  const alt = zustimmen(await start(a), 'A'); await start(a); assert.equal(await zurueck(alt, a), '/?symptide=abgelaufen');
+  sy.beimTausch = () => verbinde(a, 'Neu'); assert.equal(await verbinde(a, 'Alt'), '/?symptide=abgelaufen');
+  assert.deepEqual([...sy.gilt.values()], ['Neu']); assert.equal(sql('SELECT * FROM symptide_verbindung').length, 1);
+});
+test('Beenden kann nur der Browser, in dem es anfing, auch bei derselben Person', async () => {
+  const { sql, ruf, start, zustimmen, zurueck, a } = await aufbau(), zweite = (await ruf('POST /code', { code: 'aaaa' })).s;
+  assert.equal(await zurueck(zustimmen(await start(a), 'A'), zweite), '/?symptide=abgelaufen'); assert.equal(sql('SELECT * FROM symptide_verbindung').length, 0);
+});
+test('Scheitert die Datenbank nach dem Ausgeben, wird der neue Schlüssel wieder abgemeldet', async () => {
+  for (const teil of ['SELECT schluessel FROM symptide_verbindung', 'INSERT OR REPLACE INTO symptide_verbindung']) {
+    const { env, sy, verbinde, a } = await aufbau(), echt = env.DB.prepare;
+    sy.beimTausch = () => { env.DB.prepare = q => { if (q.startsWith(teil)) throw new Error('Datenbank'); return echt(q); }; };
+    assert.equal(await verbinde(a, 'A'), '/?symptide=fehler'); assert.equal(sy.nr > 0, true); assert.equal(sy.gilt.size, 0, teil);
+  }
+});
+test('Verbindet sich die Person neu, während noch etwas über die alte Verbindung läuft, kommt alles im neuen Tagebuch an', async () => {
+  const { env, sql, sy, rein, verbinde, lege, wartet } = await aufbau({ SYMPTIDE_KEY: 'gemeinsam', SYMPTIDE_URL: ALT }), c = await rein('c', 1);
+  for (const x of ['1', '2']) { env.DB.roh.prepare('INSERT INTO eintraege VALUES(?,?,?,?)').run('c', 'log/' + x, JSON.stringify(schmerz()), t); env.DB.roh.prepare('INSERT INTO symptide_wartet VALUES(?,?,?,0,0)').run('c', 'log/' + x, 'v'); }
+  sy.waehrend = () => verbinde(c, 'C'); await sende(env);
+  assert.deepEqual(sy.post.map(p => (p.wer || 'alt') + p.id), ['alt1', 'C1', 'C2']); assert.deepEqual(wartet(), []);
+});
+test('Verbindung und Warteschlange enden bei 401 in einem Schritt', async () => {
+  const { env, sy, verbinde, lege, wartet, a } = await aufbau(); await verbinde(a, 'A'); sy.gilt.clear();
+  // Verbindet sich die Person gleich nach dem Aufräumen neu und wartet dann etwas, bleibt es stehen
+  const batch = env.DB.batch; let dann = null;
+  env.DB.batch = async l => { const r = await batch(l); if (l.length === 2 && dann && !env.DB.roh.prepare('SELECT 1 FROM symptide_verbindung').get()) { const f = dann; dann = null; await f(); } return r; };
+  dann = async () => { await verbinde(a, 'A'); sy.status = 423; await lege('2', schmerz(), a); };
+  await lege('1', schmerz(), a); assert.equal(dann, null); assert.deepEqual(wartet(), ['a log/2']);
+});
 test('Neu verbinden meldet den Schlüssel davor ab', async () => {
   const { sql, sy, verbinde, a } = await aufbau(); await verbinde(a, 'A'); await verbinde(a, 'Anders');
   assert.deepEqual([...sy.gilt.values()], ['Anders']); assert.equal(sql('SELECT * FROM symptide_verbindung').length, 1);
@@ -139,7 +182,7 @@ test('Die Verbindung von früher läuft weiter, bis die Person sich neu verbinde
 });
 test('Die App hat für jeden Ausgang einen Text', () => {
   const lies = p => readFileSync(new URL(p, import.meta.url), 'utf8'), app = lies('../public/app.js'), texte = app.match(/const SYTEXT=\{(.*)\};/)[1];
-  const gruende = [...lies('../src/verbindung.js').matchAll(/return '([a-z]+)'|: '([a-z]+)';/g)].map(m => m[1] || m[2]);
+  const gruende = [...lies('../src/verbindung.js').matchAll(/(?:return|\?|:) '([a-z]+)'(?=[; ])/g)].map(m => m[1]).filter(g => g !== 'token');
   for (const g of ['ok', 'abgebrochen', 'abgelaufen', 'anmelden', 'fehler']) { assert.ok(gruende.includes(g), g); assert.match(texte, new RegExp(`(^|,)${g}:'`)); }
   for (const g of gruende) assert.match(texte, new RegExp(`(^|,)${g}:'`), g);
 });

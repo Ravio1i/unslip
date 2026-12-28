@@ -44,7 +44,7 @@ For walks only the end time counts (Android suspends the page while the phone is
 
 - Work happens on branches and reaches `main` through a squash-merged pull request. The title is a Conventional Commit in English and determines the version: `feat:` raises the middle number, `fix:` the last one, the others none.
 - Release: Actions > `release` > Run workflow. With `dry_run` it only shows the next version. Without it, the new version goes straight to prod.
-- By hand: Actions > `deploy`, choose environment and version. This is also how to roll back prod to an older version. The database is not rolled back, so only ever add to tables.
+- By hand: Actions > `deploy`, choose environment and version. This is also how to roll back prod to an older version. The database is not rolled back, so only ever add to tables. Versions before the Symptide button do not know its tables: entries waiting there stay until the next update, and "delete all my data" does not remove the connection. Once people have connected, do not roll back prod past that version, or delete `SYMPTIDE_SECRET` and empty `symptide_verbindung`, `symptide_start` and `symptide_wartet` before updating again.
 - The running version is shown at `/version.json`. In an emergency from your own machine: `npm run deploy`.
 
 ### Sign-in secrets
@@ -59,7 +59,7 @@ Set per environment on the Worker, never in the repository. A way only appears i
 
 ### Symptide secret
 
-`SYMPTIDE_SECRET`, at least 32 random characters, different for dev and prod. It encrypts the keys for Symptide and turns the button on. If it changes, everyone has to connect again. If it is deleted, the button is gone and nothing is sent.
+`SYMPTIDE_SECRET`, at least 32 random characters, different for dev and prod. It encrypts the keys for Symptide and turns the button on. If it changes, everyone has to connect again. If it is deleted, the button is gone and nothing is sent over these connections. The earlier connection is separate: to stop it, delete `SYMPTIDE_KEY`.
 
 ```
 openssl rand -base64 48 | npx wrangler secret put SYMPTIDE_SECRET --env dev

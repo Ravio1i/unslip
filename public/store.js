@@ -96,7 +96,7 @@ window.Konto = (() => {
     mailVerbinden: (challenge, code) => ruf('POST', '/wege/email', { challenge, code }),
     // Tagebuch Symptide: liefert die Adresse zum Zustimmen. symptideTrennen liefert, ob Symptide davon weiß
     symptideStart: async () => (await ruf('POST', '/symptide/start', {})).url,
-    async symptideTrennen() { const r = await ruf('DELETE', '/symptide', {}); ich = { ...ich, symptide: false, symptideSeit: undefined }; merke(ICH, ich); return r.abgemeldet; },
+    async symptideTrennen() { const wer = ich?.id, r = await ruf('DELETE', '/symptide', {}); if (ich?.id === wer) { ich = { ...ich, symptide: false, symptideSeit: undefined }; merke(ICH, ich); } return r.abgemeldet; },
     async login() {
       const { challenge } = await ruf('POST', '/login/start', {});
       const c = await navigator.credentials.get({ publicKey: { challenge: unb64(challenge), userVerification: 'required', rpId: location.hostname } });
@@ -121,7 +121,8 @@ window.Konto = (() => {
     empfiehl: zeilen => ruf('POST', '/empfehlungen', { zeilen }, 30000),
     andereAbmelden: () => ruf('POST', '/abmelden/andere', {}),
     neuerCode: async () => (await ruf('POST', '/code/neu', {})).code,
-    async allesLoeschen() { await ruf('POST', '/loeschen', { sicher: 'ja' }); leere(); },
+    // Liefert true, wenn Symptide nichts vom Trennen weiß
+    async allesLoeschen() { const r = await ruf('POST', '/loeschen', { sicher: 'ja' }); leere(); return !!r.symptideOffen; },
     sicherung: async () => ({ person: ich.id, datum: new Date().toISOString(), docs: (await ruf('GET', '/all?alles', null, 60000)).docs }),
     // In Teilen senden, damit auch eine große Sicherung durchgeht
     async laden(o) {
