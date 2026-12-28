@@ -426,7 +426,7 @@ function gymKlick(D,b,t){const g=S.gr;
  else if('gweiter'in D){g.bis=0;gMerk();show()}
  else if(D.gl){const id=g.ids[g.i];g.done.push(id);g.last[id]=D.gl;if(g.kurz!=id)g.voll[id]=Steigern.dosis(X[id]);gWeiter()}
  else if('gaus'in D)gWeiter();
- else if('gstop'in D)gFertig(g.ids[g.i]);
+ else if('gstop'in D){if(sicher(b,'Wirklich aufhören? Nochmal tippen'))gFertig(g.ids[g.i])}
  else return false;
  return true}
 const satz=a=>[LV[a.lv],Koerper.lies(a).map(Koerper.mitArt).join(', '),a.reach?RN[a.reach]:'',a.reach&&!a.stellen?'':DIR[a.dir],a.note].filter(Boolean).join(', ');
@@ -551,14 +551,18 @@ function play(r,ids,ab){if(!ids.length)return;$('msg').textContent='';S.run={r,i
  try{const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();p&&p.catch(()=>{})}catch(_){}
  if(!S.hist){history.pushState({runde:1},'');S.hist=true}
  build(ids);const mitten=ab&&(ab.bis||ab.rest!=null);qi=ab?Math.max(0,Q.findIndex(x=>x.n==ab.n&&(!mitten||x.k=='up'))):0;pos=0;$('pl').hidden=false;$('app').inert=$('nav').inert=true;
- $('pl').innerHTML=`<div class="ob"><div class="bar" id="pb">${ids.map(()=>'<i><b style="width:0"></b></i>').join('')}</div><div class="ph"><div><h1 id="pn"></h1><span id="pc"></span></div><button id="pst" role="switch" aria-label="Stimme"></button><button id="pt" role="switch" aria-label="Ton und Musik"></button></div><div id="pmu" role="status" hidden></div><div id="pf"></div><div class="cue" id="pq" aria-live="polite"></div><div class="num" id="ps"></div><div class="sub" id="pr"></div><div class="tip" id="ptip"></div><div id="pnx"></div></div><div class="ctl"><button id="pv" aria-label="Vorige Übung">${PA}M18 5v14L8 12zM5 5h2v14H5z"/></svg></button><button id="pp"></button><button id="px">${PA}M6 6h12v12H6z"/></svg><span>Beenden</span></button><button id="pw" aria-label="Nächste Übung">${PA}M6 5v14l10-7zM17 5h2v14h-2z"/></svg></button></div><button class="leg" id="pl2">Zieht ins Bein, Übung abbrechen</button><div id="pfr" role="alertdialog" aria-label="Einheit beenden?" hidden></div>`;
+ $('pl').innerHTML=`<div class="ob"><div class="bar" id="pb">${ids.map(()=>'<i><b style="width:0"></b></i>').join('')}</div><div class="ph"><div><h1 id="pn"></h1><span id="pc"></span></div><button id="pst" role="switch" aria-label="Stimme"></button><button id="pt" role="switch" aria-label="Ton und Musik"></button></div><div id="pmu" role="status" hidden></div><div id="pf"></div><div class="cue" id="pq" aria-live="polite"></div><div class="num" id="ps"></div><div class="sub" id="pr"></div><div class="tip" id="ptip"></div><div id="pnx"></div></div><div class="ctl"><button id="pv" aria-label="Vorige Übung">${PA}M18 5v14L8 12zM5 5h2v14H5z"/></svg></button><button id="pp"></button><button id="px">${PA}M6 6h12v12H6z"/></svg><span>Beenden</span></button><button id="pw" aria-label="Nächste Übung">${PA}M6 5v14l10-7zM17 5h2v14h-2z"/></svg></button></div><button class="leg" id="pl2">Zieht ins Bein, Übung abbrechen</button><div id="pfr" role="alertdialog" hidden></div>`;
  ton();resume();step(!mitten?null:ab.bis?(ab.bis-now())/1000:ab.rest);$('pp').focus({preventScroll:true});clearInterval(tick);tick=setInterval(beat,100);loop()}
 const ton=()=>{const a=tonAn(),o=$('pst');o.disabled=!a;o.setAttribute('aria-checked',a&&stimme);$('pt').setAttribute('aria-checked',a);o.innerHTML=PA+'M4 5h16v11h-9l-4 4v-4H4z'+(a&&stimme?'M8 9h8M8 12h5':'M9.5 8l5 5M14.5 8l-5 5')+'" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';$('pt').innerHTML=PA+(tonAn()?'M4 9v6h4l5 4V5L8 9zM16 8q3 4 0 8':'M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6')+'" stroke="currentColor" stroke-width="2"/></svg>'};
-// Beenden fragt nach, damit ein Fehltipp keine Einheit kostet
-function beenden(){if(run){run=false;ppZeig();musik();uhrNeu()}
+// Beenden und Abbrechen fragen nach, damit ein Fehltipp keine Einheit kostet. Solange die Frage offen ist, steht alles still
+function frageAuf(titel,rest){if(run){run=false;ppZeig();musik();uhrNeu()}
+ const o=$('pfr');o.setAttribute('aria-label',titel);o.innerHTML=`<b>${titel}</b>${rest}`;o.hidden=false;o.querySelector('button').focus()}
+function beenden(){
  // Früher zurück vom Spaziergang: Ab der Hälfte zählt er, mit der Zeit, die es wirklich war
  if(rausJetzt()&&left<Q[qi].s/2){S.run.fehlt=Math.max(0,left);if(!S.run.getan.includes(Q[qi].id))S.run.getan.push(Q[qi].id)}
- const o=$('pfr');o.innerHTML=`<b>Einheit beenden?</b><button data-pr="weiter">Weitermachen</button>${S.run.getan.length&&S.run.r!='test'?'<button data-pr="ende">Beenden und eintragen</button>':''}<button data-pr="weg">Verwerfen</button>`;o.hidden=false;o.querySelector('button').focus()}
+ frageAuf('Einheit beenden?',`<button data-pr="weiter">Weitermachen</button>${S.run.getan.length&&S.run.r!='test'?'<button data-pr="ende">Beenden und eintragen</button>':''}<button data-pr="weg">Verwerfen</button>`)}
+// Weitermachen liegt unten, wo eben noch der Abbrechen-Knopf war: Ein doppelter Tipp bricht so nichts ab
+function abbrechen(){const test=S.run.r=='test';frageAuf(`${test?'Test':'Übung'} wirklich abbrechen?`,`${test?'':'<p>Die Einheit endet dann, und ich schlage die Übung 7 Tage lang nicht vor.</p>'}<button data-pr="halt">Ja, abbrechen</button><button data-pr="weiter">Weitermachen</button>`)}
 const statt=()=>{const h=S.hist;S.hist=false;return h};
 function fertigRunde(halt){stop();if(sichere(halt))return go('danach',statt());say('Keine Übung gemacht, nichts gespeichert.');go('heute',statt())}
 // rest: Sekunden, wenn es mitten in einem Spaziergang weitergeht
@@ -589,14 +593,14 @@ document.addEventListener('input',e=>{if(e.target.id=='dau'){S.dz=Dauer.STUFEN[e
 document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset,t=new Date().toISOString();
  if(b.id=='pp'){if(run&&Q[qi]&&Q[qi].frei)weiter();else if(run){run=false;ppZeig();musik();uhrNeu()}else{end=now()+left*1000;resume();uhrNeu()}}
  else if(b.id=='pw')jump(1);else if(b.id=='pv')jump(-1);else if(b.id=='px')beenden();
- else if(D.pr){$('pfr').hidden=true;if(D.pr=='weiter'){if(!S.hist){history.pushState({runde:1},'');S.hist=true}end=now()+left*1000;resume();uhrNeu();$('pp').focus({preventScroll:true})}else if(D.pr=='ende')fertigRunde();else{stop();rMerk(true);S.run=null;if(statt())history.back();show()}}
+ else if(D.pr){$('pfr').hidden=true;if(D.pr=='weiter'){if(!S.hist){history.pushState({runde:1},'');S.hist=true}end=now()+left*1000;resume();uhrNeu();$('pp').focus({preventScroll:true})}else if(D.pr=='halt')fertigRunde(Q[qi].id);else if(D.pr=='ende')fertigRunde();else{stop();rMerk(true);S.run=null;if(statt())history.back();show()}}
  else if(D.rl){const o=rLauf();if(!o)return show();if(D.rl=='weiter')rWeiter(o);else{S.run={...o};if(D.rl=='ende'&&sichere())go('danach');else{S.run=null;rMerk(true);show()}}}
  else if('offen'in D){if(holOffene())go('danach');else show()}
  else if(D.undo){db.loesche(D.undo);say('Rückgängig gemacht.');show()}
  else if(b.id=='pst')setzStimme(!stimme);
  else if(b.id=='pt'){if(ortJetzt())S.tonOrt=!S.tonOrt;else S.ton=!S.ton;if(!tonAn())try{speechSynthesis.cancel()}catch(_){}ton();musik()}
  else if('mauf'in D){if(run){run=false;ppZeig();musik()}$('pmu').hidden=true;window.open(Musik.link(),'_blank','noopener')}
- else if(b.id=='pl2')fertigRunde(Q[qi].id);
+ else if(b.id=='pl2')abbrechen();
  else if(D.go=='abend'){S.neu=false;S.r='abend';S.av=cur;go('auswahl')}else if(D.go){S.neu=false;if(D.go=='phase')S.phVon=cur=='mehr'?'mehr':'heute';if(D.go=='nacht'&&S.na.id){S.na={pos:[]};S.txt.na=''}go(D.go);if(D.go=='rueck'){S.rs='';S.fi=null;holeTipps()}}else if('zeit'in D){S.zt=D.zeit?{r:D.zeit}:{p:phase().p};go('zeit')}else if(D.zp){S.zt={p:D.zp};show()}else if('zlos'in D){const b=dFrei();nichtUeben()||!b.ids.length?show():dStart(b.r,b)}
  else if(D.play&&'dauer'in D)dStart(D.play,dHeute(D.play));else if(D.play){const ids='nur'in D?rX(D.play):'ganz'in D?R[D.play].x:rU(D.play);const u=ids.length?ids:['gehen'],los=()=>play(D.play,u);cur=='akut'?los():frag(u,los)}
  else if('oplay'in D){const o=ortJetzt();if(o&&D.oplay=='dauer'){const b=dOrt();b.ids.length?dStart(o,b):show()}else if(o){const u=D.oplay=='ganz'?Ort.ORTE[o].x:D.oplay=='ruhig'?Ort.ORTE[o].ruhig.filter(x=>!pausen()[x]):ortPlan().jetzt;D.oplay=='ruhig'?play(o,u):u.length&&frag(u,()=>play(o,u))}else show()}
