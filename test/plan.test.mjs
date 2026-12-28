@@ -73,7 +73,7 @@ test('Die App hat denselben Plan, sagt vor dem Einschalten, was kommt, und zähl
   const plan = js.match(/const PLAN=\{([^}]*)\}/)[1];
   assert.match(plan, /bewegen:false/); assert.match(plan, /slots:\['7:30','13:00','20:30'\]/);
   assert.match(js, /push=='an'\?'':`<p class="phin">\$\{kommt\(P\)\}<\/p>`/);
-  assert.match(js, /const kommt=P=>[^\n]*Das kommt: \\$\\{undListe\\(l\\)\\}/);
+  assert.match(js, /const kommt=P=>[^\n]*Das kommt: \$\{undListe\(l\)\}/);
   assert.doesNotMatch(js, /in Serie/);
   assert.match(js, /n=T\.filter\(ok\)\.length/);
   assert.match(js, /\$\{n\?`<span>An \$\{n==1\?'einem':n\} der letzten 7 Tage bewegt<\/span>`:''\}/);
