@@ -215,8 +215,7 @@ async function api(req, env, ctx) {
     // Löscht alle Einträge und Einstellungen der Person und meldet sie überall ab. Zugangscode und verbundene Wege gelten weiter
     case 'POST /loeschen': {
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
-      const symptideKey = await Verbindung.schluesselVon(env, ich);
-      await db.batch(['eintraege', 'meldungen', 'pushziele', 'passkeys', 'sitzungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)).concat(db.prepare('DELETE FROM symptide WHERE EXISTS (SELECT 1 FROM personen WHERE id=? AND symptide=1)').bind(ich), Verbindung.kontoWeg(db, ich)));
+      const symptideKey = await Verbindung.loese(env, ich, ['eintraege', 'meldungen', 'pushziele', 'passkeys', 'sitzungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)).concat(db.prepare('DELETE FROM symptide WHERE EXISTS (SELECT 1 FROM personen WHERE id=? AND symptide=1)').bind(ich)));
       // Weiß Symptide davon nichts, muss die Person dort selbst trennen: Den Schlüssel gibt es hier nicht mehr
       return json({ ok: true, ...(symptideKey && !await Verbindung.widerrufe(env, symptideKey) && { symptideOffen: true }) }, 200, setzeKeks('', 0));
     }

@@ -135,6 +135,13 @@ test('Trennen oder alles löschen, während Symptide den Schlüssel ausgibt: Es 
     assert.equal(await verbinde(a, 'A'), '/?symptide=abgelaufen'); assert.equal(sql('SELECT * FROM symptide_verbindung').length, 0); assert.equal(sy.gilt.size, 0);
   }
 });
+test('Wird ein Verbinden genau vor dem Trennen oder Löschen fertig, wird auch dessen Schlüssel abgemeldet', async () => {
+  for (const [weg, body] of [['DELETE /symptide', {}], ['POST /loeschen', { sicher: 'ja' }]]) {
+    const { env, sql, sy, verbinde, ruf, a } = await aufbau(), batch = env.DB.batch; await verbinde(a, 'Alt'); let mal = 0;
+    env.DB.batch = async l => { env.DB.batch = batch; mal++; assert.equal(await verbinde(a, 'Neu'), '/?symptide=ok'); return batch(l); };
+    assert.equal((await ruf(weg, body, a)).st, 200); assert.equal(mal, 1); assert.equal(sy.gilt.size, 0, weg); assert.equal(sql('SELECT * FROM symptide_verbindung').length, 0);
+  }
+});
 test('Zwei Anfänge derselben Person: Nur der neueste zählt, kein Schlüssel bleibt unbemerkt gültig', async () => {
   const { sql, sy, start, zustimmen, zurueck, verbinde, a } = await aufbau();
   const alt = zustimmen(await start(a), 'A'); await start(a); assert.equal(await zurueck(alt, a), '/?symptide=abgelaufen');

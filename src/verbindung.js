@@ -89,14 +89,20 @@ export const zieheUm = (db, ich = null, zu = null) => {
 
 // Der Schlüssel im Klartext, null ohne Verbindung oder wenn er sich nicht mehr lesen lässt
 export async function schluesselVon(env, ich) {
-  const zu = geht(env) && await env.DB.prepare('SELECT schluessel FROM symptide_verbindung WHERE nutzer=?').bind(ich).first('schluessel');
-  return zu ? oeffne(env, ich, zu).catch(() => null) : null;
+  return lesbar(env, ich, await gespeichert(env.DB, ich).first('schluessel'));
 }
+const gespeichert = (db, ich) => db.prepare('SELECT schluessel FROM symptide_verbindung WHERE nutzer=?').bind(ich);
+const lesbar = async (env, ich, zu) => zu && geht(env) ? oeffne(env, ich, zu).catch(() => null) : null;
 export const widerrufe = async (env, schluessel) => { try { return (await formular(env, 'revoke', { token: schluessel })).status === 200; } catch (_) { return false; } };
-export const kontoWeg = (db, ich) => ['symptide_start', 'symptide_verbindung', 'symptide_wartet'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich));
+const kontoWeg = (db, ich) => ['symptide_start', 'symptide_verbindung', 'symptide_wartet'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich));
+// Löscht die Verbindung zusammen mit dem, was in mehr steht, und liefert den Schlüssel, der bis eben galt. Gelesen wird er im selben Schritt:
+// Wird gleichzeitig ein Verbinden fertig, bliebe sonst dessen Schlüssel in Symptide gültig
+export async function loese(env, ich, mehr = []) {
+  const [r] = await env.DB.batch([gespeichert(env.DB, ich), ...kontoWeg(env.DB, ich), ...mehr]);
+  return lesbar(env, ich, r.results[0]?.schluessel);
+}
 // Hier endet die Verbindung immer, auch wenn Symptide gerade nicht antwortet. abgemeldet sagt, ob Symptide es weiß
 export async function trenne(env, ich) {
-  const schluessel = await schluesselVon(env, ich);
-  await env.DB.batch(kontoWeg(env.DB, ich));
+  const schluessel = await loese(env, ich);
   return { abgemeldet: !!schluessel && await widerrufe(env, schluessel) };
 }
