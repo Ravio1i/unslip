@@ -13,7 +13,8 @@ for(const id in Gym.UEBUNGEN){X[id]={...Gym.UEBUNGEN[id],gym:1,art:ARTVON[id]};P
 const db=window.Konto,ALLE=Object.keys(X).filter(id=>!Object.values(Erkunden.RI).some(t=>t.id==id));let rows=[],meta={},cur='heute',shown=10,mt=0;
 let S={q:{},neu:false,r:'',ex:'cobra',ton:true,run:null,fb:{},sp:{},na:{pos:[]},txt:{},nz:false};
 const now=()=>Date.now(),T=r=>Date.parse(r.t),day=t=>new Date(t).toDateString(),hm=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}),today=r=>day(r.t)==day(now());
-let msgT=0;const say=(t,weg)=>{msgT=Date.now();$('msg').innerHTML=E(t)+(weg?` <button data-undo="${E(weg)}">Rückgängig</button>`:'');clearTimeout(mt);mt=setTimeout(()=>$('msg').textContent='',weg?7000:4000)};
+// weg: Pfad eines neuen Eintrags, den „Rückgängig“ wieder löscht. wieder: „Rückgängig“ holt den zuletzt gelöschten Eintrag zurück
+let msgT=0;const say=(t,weg,wieder)=>{msgT=Date.now();$('msg').innerHTML=E(t)+(weg?` <button data-undo="${E(weg)}">Rückgängig</button>`:wieder?' <button data-wieder>Rückgängig</button>':'');clearTimeout(mt);mt=setTimeout(()=>$('msg').textContent='',weg||wieder?7000:4000)};
 const nid=()=>now().toString(36)+Math.random().toString(36).slice(2,6);
 async function put(path,o,ok,undo){if(!db.setze(path,o))say('Der Speicher auf dem Handy ist voll. Lass die App mit Netz offen, bis der Eintrag gesendet ist.');else if(ok)say(navigator.onLine===false?ok+' Wird gesendet, sobald du Netz hast.':ok,undo&&path);return true}
 // Zwischenergebnis merken, solange sich die Einträge nicht ändern. Zeitabhängiges höchstens 20 Sekunden lang
@@ -284,7 +285,7 @@ mehr(){const P={...PLAN,...(meta.plan||{})},n=db.ich().name||'Profil',f=phase(),
  <div class="grp"><div class="zl">${ik(PSYM.ziel)}<span><b>Kurz bewegen</b><small>Ziel pro Tag</small></span>${zahl('ziel','Pausen pro Tag',ziel(),1,12)}</div>${pzeile(PSYM.glocke,'Erinnerungen',pushText(P),'data-go="erinnern"')}${Musik.gibt()?pzeile(PSYM.musik,'Musik',Musik.verbunden()?Musik.liste()?Musik.schalter()?E(Musik.liste().name):'Aus':'Noch keine Playlist':'Nicht verbunden','data-go="musik"'):''}</div>
  <div class="grp"><div class="zl">${ik(PSYM.hell)}<span><b>Aussehen</b></span></div><div class="wahl" role="group" aria-label="Aussehen">${Object.entries(Hell.ARTEN).map(([k,n])=>`<button data-hell="${k}" aria-pressed="${Hell.art()==k}">${n}</button>`).join('')}</div></div>
  <div class="grp">${pzeile(PSYM.konto,'Anmeldung und Geräte','','data-go="konto"')}${pzeile(PSYM.schild,'Daten und Datenschutz','','data-go="privat"')}</div>
- ${instBox()}<button class="ruhig" data-raus>Abmelden</button>`},
+ ${instBox()}<p class="mute stand" role="status">${standText(db.offen())}</p><button class="ruhig" data-raus>Abmelden</button>`},
 erinnern(){const P={...PLAN,...(meta.plan||{})},sw=(k,n,s)=>sch(`data-plan="${k}"`,!!P[k],n,s);
  return unter('Erinnerungen')+(push=='blockiert'?'<p class="phin">Mitteilungen sind für diese App gesperrt. Erlaube sie in den Einstellungen deines Handys und öffne die App neu.</p>':push=='geht nicht'?'<p class="phin">Dieser Browser kann keine Mitteilungen. Installiere die App auf deinem Handy.</p>':`<div class="grp">${sch('data-push',push=='an','Auf diesem Gerät')}</div>${push=='an'?'':`<p class="phin">${kommt(P)}</p>`}${push=='an'?`<div class="grp">${sw('runden','Übungseinheiten','')}${P.runden?`${zahl('runden','Einheiten pro Tag',P.slots.length,1,RMAX)}${uhren(P.slots)}`:''}</div><div class="grp">${sw('bewegen','Kurz bewegen',`Jede Stunde von ${+P.von||0} bis ${+P.bis||0} Uhr`)}${sw('frage','Frage nach der Einheit','')}</div>`:''}`)},
 // S.ml = geladene Playlists, solange die Auswahl offen ist
@@ -688,9 +689,22 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if(D.va){const y=scrollY;S.va=D.va;show();scrollTo(0,y);const o=document.querySelector(`[data-va="${D.va}"]`);o&&o.focus({preventScroll:true})}
  else if(D.kd||D.km){const k=S.kal,y=scrollY;if(D.kd)k.d=D.kd;else{const h=new Date();k.m=new Date(k.m.getFullYear(),k.m.getMonth()+ +D.km,1);k.d=k.m.getMonth()==h.getMonth()&&k.m.getFullYear()==h.getFullYear()?h.toDateString():(rows.find(r=>{const d=new Date(r.t);return d.getMonth()==k.m.getMonth()&&d.getFullYear()==k.m.getFullYear()})||{t:k.m}).t;k.d=day(k.d)}
   show();scrollTo(0,y);const o=document.querySelector(D.kd?`[data-kd="${D.kd}"]`:`[data-km="${D.km}"]`);o&&!o.disabled&&o.focus({preventScroll:true})}
- else if(D.x){if(!D.sure){b.dataset.sure=1;b.removeAttribute('aria-label');b.textContent='Löschen?'}else{b.disabled=true;db.loesche('log/'+D.x);
-  // War der Rückfall nur ein Fehleintrag, gilt wieder die Phase von vorher
-  const g=meta.phase||{};if(g.wie=='rueckfall'&&g.davor&&!Phase.stand(rows,g.davor).rueck){db.setze('meta/phase',{...g,...g.davor,wie:'selbst',davor:undefined,grund:undefined,gesehen:true});say(`Ohne den Eintrag gilt wieder „${PI[g.davor.p].n}“.`)}}}});
+ else if(D.x){if(!D.sure){const alt=[b.innerHTML,b.getAttribute('aria-label')];b.dataset.sure=1;b.removeAttribute('aria-label');b.textContent='Löschen?';
+   // Die Frage bleibt nicht scharf: Nach ein paar Sekunden ist der Knopf wieder der Papierkorb
+   setTimeout(()=>{if(b.isConnected&&b.dataset.sure&&!b.disabled){delete b.dataset.sure;b.innerHTML=alt[0];if(alt[1])b.setAttribute('aria-label',alt[1])}},SCHARF)}
+  else{b.disabled=true;loescheEintrag(D.x)}}
+ else if('wieder'in D){holZurueck();show()}});
+// Löschen mit Rückgängig: Der Eintrag bleibt gemerkt, solange die Meldung steht, samt der Phase, falls das Löschen sie zurückstellt
+const SCHARF=5000;let geloescht=null;
+function loescheEintrag(id){const r=rows.find(x=>x.id==id);if(!r)return;const{id:_,...data}=r;geloescht={path:'log/'+id,data,phase:null};db.loesche(geloescht.path);let t='Gelöscht.';
+ // War der Rückfall nur ein Fehleintrag, gilt wieder die Phase von vorher
+ const g=meta.phase||{};if(g.wie=='rueckfall'&&g.davor&&!Phase.stand(rows,g.davor).rueck){geloescht.phase=g;db.setze('meta/phase',{...g,...g.davor,wie:'selbst',davor:undefined,grund:undefined,gesehen:true});t+=` Ohne den Eintrag gilt wieder „${PI[g.davor.p].n}“.`}
+ say(t,null,true)}
+function holZurueck(){const g=geloescht;geloescht=null;if(!g)return say('Das geht nicht mehr zurück.');db.setze(g.path,g.data);if(g.phase)db.setze('meta/phase',g.phase);say('Wieder da.')}
+// Was noch auf Netz wartet, steht im Profil
+const standText=n=>n?(n==1?'1 Eintrag wartet':n+' Einträge warten')+' auf Netz':'Alles gespeichert';
+// Fehlertexte sagen den Stand und trennen „kein Netz“ von „der Server antwortet nicht“
+const ohneNetz=()=>navigator.onLine===false,ging=was=>()=>was+(ohneNetz()?' Prüf dein Netz und versuch es nochmal.':' Unslip antwortet gerade nicht. Deine Einträge sind sicher, versuch es gleich nochmal.');
 const live=()=>{if($('pl').hidden&&!S.dz&&['heute','verlauf','uebungen'].includes(cur)&&!(cur=='heute'&&(S.q.lv||S.q.st&&S.q.st.length))&&!document.activeElement.matches('textarea'))show()};
 let wasDue=false,warOrt='';setInterval(()=>{if(!da)return;const d=!!due(),o=ortJetzt();if(d!=wasDue||o!=warOrt){wasDue=d;const w=o!=warOrt;warOrt=o;if(cur=='heute'||w)live()}},20000);
 const daten=()=>{rows=db.sammlung('log').filter(r=>r.t).sort((x,y)=>x.t<y.t?1:-1);const m={};db.sammlung('meta').forEach(({id,...d})=>m[id]=d);meta=m;R.gut.x=gutIds();eigene().forEach(k=>delete R[k]);Eigen.liste(m.einheiten,x=>ALLE.includes(x)).forEach(({id,n,x})=>R[id]={n,d:'',x,v:1});// Nur Zahlen übernehmen, die Werte landen in der Seite
@@ -701,7 +715,7 @@ addEventListener('beforeinstallprompt',e=>{e.preventDefault();inst=e;zeigInst()}
 addEventListener('appinstalled',()=>{inst=null;say('Unslip ist installiert.');zeigInst()});
 // Anmeldung
 let da=false;
-function tuer(netz,hinweis=''){S.wege=null;da=false;document.documentElement.classList.remove('mitfuss');if(!$('pl').hidden)stop();$('nav').innerHTML='';$('app').innerHTML=netz?`<div class="ein"><img src="/icon-192.png" alt=""><h1>Unslip</h1><p class="mute">Zurück in Bewegung, Schritt für Schritt.</p>${instBox()}<form class="anm" id="tuer"></form></div>`:'<div class="ein"><h1>Kein Netz</h1><p>Zum Anmelden brauchst du einmal eine Verbindung.</p><button class="go" data-nochmal>Nochmal versuchen</button></div>';
+function tuer(netz,hinweis=''){S.wege=null;da=false;document.documentElement.classList.remove('mitfuss');if(!$('pl').hidden)stop();$('nav').innerHTML='';$('app').innerHTML=netz?`<div class="ein"><img src="/icon-192.png" alt=""><h1>Unslip</h1><p class="mute">Zurück in Bewegung, Schritt für Schritt.</p>${instBox()}<form class="anm" id="tuer"></form></div>`:(ohneNetz()?'<div class="ein"><h1>Kein Netz</h1><p>Zum Anmelden brauchst du einmal eine Verbindung.</p>':'<div class="ein"><h1>Unslip antwortet gerade nicht</h1><p>Dein Netz ist da, der Server meldet sich nicht. Versuch es gleich nochmal.</p>')+'<button class="go" data-nochmal>Nochmal versuchen</button></div>';
  if(netz)Anmelden.zeige($('tuer'),{hinweis,fertig:async(anders,code)=>{if(anders)return location.reload();await los();if(code&&cur!='start')go('mehr')}})}
 async function los(hinweis){const ok=await db.start(()=>da&&tuer(true));if(!ok)return tuer(ok===false,hinweis);da=true;const n=location.hash.slice(1);if(V[n]&&!['danach','ende','spaeter','vorher'].includes(n))cur=n;daten();if(neuling())cur='start';
  const bw=+new URLSearchParams(location.search).get('bewegt');if(bw){history.replaceState(null,'','/'+location.hash);if(Math.abs(now()-bw)<TAG)put('log/'+nid(),{kind:'move',t:new Date(bw).toISOString()},'Gezählt.')}
@@ -726,25 +740,25 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if('los'in D){put('meta/start',{t:new Date().toISOString()});daten();go(phase().gewaehlt?'heute':'phase')}
  else if('inst'in D){const e=inst;inst=null;if(e){e.prompt();await e.userChoice.catch(()=>{});zeigInst()}}
  else if('pass'in D)await tu(async()=>{await db.passkey();say('Fertig. Ab jetzt reicht dein Fingerabdruck.')},'Nicht eingerichtet. Deine anderen Wege gehen weiterhin.');
- else if('push'in D&&push!='an')await tu(async()=>{const n=await db.pushAn();push='an';show();say(n?'Test-Nachricht ist unterwegs.':'Eingeschaltet, aber der Test ging nicht raus.')},e=>e.message=='blockiert'?'Bitte Mitteilungen für die App in den Handy-Einstellungen erlauben.':'Ging nicht. Bitte nochmal.');
- else if('push'in D)await tu(async()=>{await db.pushAus();push='aus';show()},'Ging nicht. Bitte nochmal.');
+ else if('push'in D&&push!='an')await tu(async()=>{const n=await db.pushAn();push='an';show();say(n?'Test-Nachricht ist unterwegs.':'Eingeschaltet, aber der Test ging nicht raus.')},e=>e.message=='blockiert'?'Bitte Mitteilungen für die App in den Handy-Einstellungen erlauben.':ging('Erinnerungen sind noch aus.')());
+ else if('push'in D)await tu(async()=>{await db.pushAus();push='aus';show()},ging('Erinnerungen sind noch an.'));
  else if(D.slot||D.uhr||'uhrok'in D){const y=scrollY,s=[...P.slots],i=S.uhr;if(D.slot)S.uhr=+D.slot===i?null:+D.slot;else if(D.uhr&&s[i]){const[k,x]=D.uhr.split(','),m=uMin(s[i]);s[i]=uTxt(k=='h'?+x*60+m%60:Math.floor(m/60)*60+ +x);db.ergaenze('meta/plan',{slots:s})}
   else{S.uhr=null;db.ergaenze('meta/plan',{slots:s.sort((x,z)=>uMin(x)-uMin(z))})}show();scrollTo(0,y);if('uhrok'in D){const n=document.querySelector(`[data-slot="${i}"]`);n&&n.focus({preventScroll:true})}}
  else if(D.zahl){S.uhr=null;const[k,d]=D.zahl.split(','),y=scrollY;if(k=='ziel')db.ergaenze('meta/plan',{ziel:Math.min(12,Math.max(1,ziel()+ +d))});else{const s=P.slots;if(+d>0?s.length<RMAX:s.length>1)db.ergaenze('meta/plan',{slots:+d>0?mehrZeit(s):s.slice(0,-1)})}
   show();scrollTo(0,y);const n=document.querySelector(`[data-zahl="${D.zahl}"]`);n&&!n.disabled&&n.focus({preventScroll:true})}
- else if('mverb'in D)await tu(()=>Musik.verbinde(),'Ging nicht. Bitte nochmal.');
+ else if('mverb'in D)await tu(()=>Musik.verbinde(),ging('Spotify ist noch nicht verbunden.'));
  else if('man'in D){Musik.schalte(!Musik.schalter());show()}
  else if('mliste'in D){if(S.ml){S.ml=null;show()}else await tu(async()=>{S.ml=await Musik.listen();show()},e=>{if(e.art=='neu')show();return e.art=='neu'?'Bitte verbinde Spotify neu.':e.art=='gesperrt'?Musik.TEXT.gesperrt:'Keine Verbindung zu Spotify. Bitte nochmal.'})}
  else if(D.mw){const p=(S.ml||[])[D.mw];if(p)Musik.waehleListe(p);S.ml=null;show()}
  else if('mtrenn'in D){Musik.trenne();S.ml=null;show();say('Spotify ist getrennt.')}
  else if('hell'in D){Hell.setze(D.hell);const y=scrollY;show();scrollTo(0,y)}
  else if(D.plan){db.ergaenze('meta/plan',{[D.plan]:!P[D.plan]});show()}
- else if('codeNeu'in D){if(sicher(b,'Wirklich? Der alte Code gilt dann nicht mehr'))await tu(async()=>{S.code=await db.neuerCode();if(S.wege)S.wege.code=true;show();$('neucode')?.scrollIntoView({block:'center'})},'Ging nicht. Bitte nochmal.')}
- else if('andere'in D){if(sicher(b,'Wirklich alle anderen abmelden?'))await tu(async()=>{await db.andereAbmelden();const an=push=='an';if(an)await db.pushMelden();show();say('Alle anderen Geräte sind abgemeldet. Richte den Fingerabdruck neu ein.')},'Ging nicht. Bitte nochmal.')}
- else if('alles'in D){if(sicher(b,'Wirklich alles löschen? Das geht nicht zurück'))await tu(async()=>{await db.pushAus().catch(()=>{});await db.allesLoeschen();location.replace('/')},'Ging nicht. Bitte nochmal.')}
- else if('sichern'in D)await tu(async()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(await db.sicherung())],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='unslip-'+new Date().toLocaleDateString('sv')+'.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),5000)},'Ging nicht. Bitte nochmal.');
+ else if('codeNeu'in D){if(sicher(b,'Wirklich? Der alte Code gilt dann nicht mehr'))await tu(async()=>{S.code=await db.neuerCode();if(S.wege)S.wege.code=true;show();$('neucode')?.scrollIntoView({block:'center'})},ging('Dein alter Code gilt weiter.'))}
+ else if('andere'in D){if(sicher(b,'Wirklich alle anderen abmelden?'))await tu(async()=>{await db.andereAbmelden();const an=push=='an';if(an)await db.pushMelden();show();say('Alle anderen Geräte sind abgemeldet. Richte den Fingerabdruck neu ein.')},ging('Die anderen Geräte sind noch angemeldet.'))}
+ else if('alles'in D){if(sicher(b,'Wirklich alles löschen? Das geht nicht zurück'))await tu(async()=>{await db.pushAus().catch(()=>{});await db.allesLoeschen();location.replace('/')},ging('Nichts gelöscht.'))}
+ else if('sichern'in D)await tu(async()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(await db.sicherung())],{type:'application/json'})),l=document.createElement('a');l.href=u;l.download='unslip-'+new Date().toLocaleDateString('sv')+'.json';l.click();setTimeout(()=>URL.revokeObjectURL(u),5000)},ging('Es wurde keine Sicherung gespeichert.'));
  else if('laden'in D)$('datei').click();
- else if('raus'in D)await tu(async()=>{if(db.offen()&&!await db.sync()){say('Erst müssen offene Einträge gesendet werden. Bitte mit Netz nochmal.');return}await db.abmelden();location.replace('/')},'Ging nicht. Bitte nochmal.')});
+ else if('raus'in D)await tu(async()=>{if(db.offen()&&!await db.sync()){say('Erst müssen offene Einträge gesendet werden. Bitte mit Netz nochmal.');return}await db.abmelden();location.replace('/')},ging('Du bist noch angemeldet.'))});
 addEventListener('submit',e=>e.preventDefault());
 document.addEventListener('change',async e=>{const i=e.target;if(i.id=='dau'){db.setze('meta/dauer',{m:Dauer.STUFEN[i.value]});S.dz=0;return}if(i.id=='datei'&&i.files[0]){try{const n=await db.laden(JSON.parse(await i.files[0].text()));say(n+' Einträge geladen.')}catch(f){say(f.message=='person'?'Diese Sicherung gehört einer anderen Person.':f.geladen?`Nur ${f.geladen} von ${f.von} Einträgen geladen. Bitte mit gutem Netz nochmal.`:'Die Datei passt nicht oder es gibt kein Netz.')}i.value=''}});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
