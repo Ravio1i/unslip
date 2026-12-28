@@ -51,7 +51,7 @@ window.Anmelden = (() => {
         : nurCode ? `${gross ? knopf('passkey') + '<h2>Oder</h2>' : ''}${zugang}${klein}`
         : `${err}${oben.map(knopf).join('')}${klein}`,
       adresse: () => adresse + zu,
-      mail: () => `<p>Der Code ist unterwegs an ${E(email)}. Er gilt zehn Minuten.</p><label class="lab" for="mailcode">Code aus der Mail</label><input id="mailcode" inputmode="numeric" autocomplete="one-time-code" maxlength="7">${err}<button class="go">${verbinden ? 'Verbinden' : 'Anmelden'}</button>${zu}`,
+      mail: () => `<p>Der Code ist unterwegs an ${E(email)}. Er gilt zehn Minuten.</p><label class="lab" for="mailcode">Code aus der Mail</label><input id="mailcode" inputmode="numeric" autocomplete="one-time-code" maxlength="12">${err}<button class="go">${verbinden ? 'Verbinden' : 'Anmelden'}</button>${zu}`,
       zugang: () => zugang + zu,
     };
     const geh = (s, fokus = true) => { schritt = s; form.innerHTML = INNEN[s](); const e = form.querySelector('#email'); if (e) e.value = email; if (fokus) form.querySelector('input,button')?.focus(); };
