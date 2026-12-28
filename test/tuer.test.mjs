@@ -20,6 +20,7 @@ function formular() {
   Object.defineProperty(form, 'innerHTML', { get: () => form.html, set(v) { form.html = v; form.werte = {}; form.meldung = ''; } });
   form.querySelector = was => {
     if (was === '.err') return form.html.includes('class="err"') ? { set textContent(t) { form.meldung = t; } } : null;
+    if (was === '#mailcode') return form.html.includes('id="mailcode"') ? feld('mailcode') : null;
     if (was === '#email') return form.html.includes('id="email"') ? feld('email') : null;
     const id = /<input id="(\w+)"/.exec(form.html)?.[1];
     if (was === 'input') return id ? feld(id) : null;
@@ -93,6 +94,26 @@ test('E-Mail: Feld mit Fokus, der Code geht mit der sechsten Ziffer von selbst a
   form.tippe('mailcode', '123 456'); form.sende(); await warte(); await warte();
   assert.deepEqual(rufe.slice(1), [['login', 'c1', '123456']]);
   assert.equal(fertig.length, 1);
+});
+
+test('Ein verbesserter Code geht nach dem Fehlschlag des alten einmal von selbst ab', async () => {
+  const rufe = [];
+  const { form, fertig } = await tuer({ wege: { email: true }, konto: {
+    mailStart: async () => ({ challenge: 'c1' }),
+    mailLogin: async (c, code) => { rufe.push(code); await warte(); if (code === '111111') throw Object.assign(new Error('code'), { status: 400 }); return false; },
+  } });
+  form.klick('email'); form.werte.email = 'post@example.com'; form.sende(); await warte();
+  form.tippe('mailcode', '111111'); form.tippe('mailcode', '222222');
+  await warte(); await warte(); await warte(); await warte();
+  assert.deepEqual(rufe, ['111111', '222222']); assert.equal(fertig.length, 1);
+});
+
+test('Ein falscher Code geht nicht von selbst nochmal ab', async () => {
+  const rufe = [];
+  const { form } = await tuer({ wege: { email: true }, konto: { mailStart: async () => ({ challenge: 'c1' }), mailLogin: async (c, code) => { rufe.push(code); throw Object.assign(new Error('code'), { status: 400 }); } } });
+  form.klick('email'); form.werte.email = 'post@example.com'; form.sende(); await warte();
+  form.tippe('mailcode', '111111'); await warte(); await warte(); await warte();
+  assert.deepEqual(rufe, ['111111']); assert.equal(form.meldung, 'Der Code stimmt nicht.');
 });
 
 test('Zurück vom Code führt zur Adresse, die noch drinsteht', async () => {

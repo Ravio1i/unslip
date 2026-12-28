@@ -55,12 +55,15 @@ window.Anmelden = (() => {
       zugang: () => zugang + zu,
     };
     const geh = (s, fokus = true) => { schritt = s; form.innerHTML = INNEN[s](); const e = form.querySelector('#email'); if (e) e.value = email; if (fokus) form.querySelector('input,button')?.focus(); };
-    let laeuft = false;
+    let laeuft = false, gesendet = '';
     const versuch = async f => {
       if (laeuft) return; laeuft = true;
       const l = [...form.querySelectorAll('button')]; l.forEach(b => { b.disabled = true; }); fehler('');
       // Wer den Dialog des Passkeys schließt, hat nichts falsch gemacht: keine Meldung
       try { await f(); } catch (e) { if (e.name !== 'NotAllowedError' && form.querySelector('.err')) fehler(fehlerText(e)); } finally { laeuft = false; l.forEach(b => { b.disabled = false; }); }
+      // Wer den Code verbessert, während der alte noch unterwegs war: Der neue geht danach einmal von selbst ab
+      const c = schritt === 'mail' && form.querySelector('#mailcode'), neu = c ? ziffern(c.value) : '';
+      if (neu.length === 6 && neu !== gesendet) ab();
     };
     const mailSchritt = () => verbinden ? 'start' : 'adresse';
     form.onclick = ev => {
@@ -77,7 +80,7 @@ window.Anmelden = (() => {
       versuch(async () => {
         if (schritt === 'zugang' || (nurCode && schritt === 'start')) return fertig(await Konto.code(wert), true);
         if (schritt !== 'mail') { email = wert; challenge = (await Konto.mailStart(wert)).challenge; return geh('mail'); }
-        await fertig(await (verbinden ? Konto.mailVerbinden(challenge, ziffern(wert)) : Konto.mailLogin(challenge, ziffern(wert))));
+        gesendet = ziffern(wert); await fertig(await (verbinden ? Konto.mailVerbinden(challenge, gesendet) : Konto.mailLogin(challenge, gesendet)));
       });
     };
     form.onsubmit = ev => { ev.preventDefault(); ev.stopPropagation(); ab(); };
