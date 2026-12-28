@@ -56,14 +56,16 @@ window.Anmelden = (() => {
     };
     const geh = (s, fokus = true) => { schritt = s; form.innerHTML = INNEN[s](); const e = form.querySelector('#email'); if (e) e.value = email; if (fokus) form.querySelector('input,button')?.focus(); };
     let laeuft = false, gesendet = '';
+    // Wer den Code verbessert, während der alte noch unterwegs war: Der neue geht nach dessen Fehlschlag einmal von selbst ab.
+    // Nie nach einem Erfolg und nie, wenn das Formular inzwischen weg ist
+    const offen = () => { const c = form.isConnected && schritt === 'mail' && !verbinden && form.querySelector('#mailcode'), neu = c ? ziffern(c.value || '') : ''; return neu.length === 6 && neu !== gesendet; };
     const versuch = async f => {
       if (laeuft) return; laeuft = true;
       const l = [...form.querySelectorAll('button')]; l.forEach(b => { b.disabled = true; }); fehler('');
       // Wer den Dialog des Passkeys schließt, hat nichts falsch gemacht: keine Meldung
-      try { await f(); } catch (e) { if (e.name !== 'NotAllowedError' && form.querySelector('.err')) fehler(fehlerText(e)); } finally { laeuft = false; l.forEach(b => { b.disabled = false; }); }
-      // Wer den Code verbessert, während der alte noch unterwegs war: Der neue geht danach einmal von selbst ab
-      const c = schritt === 'mail' && form.querySelector('#mailcode'), neu = c ? ziffern(c.value) : '';
-      if (neu.length === 6 && neu !== gesendet) ab();
+      let schief = false;
+      try { await f(); } catch (e) { schief = true; if (e.name !== 'NotAllowedError' && form.querySelector('.err')) fehler(fehlerText(e)); } finally { laeuft = false; l.forEach(b => { b.disabled = false; }); }
+      if (schief && offen()) ab();
     };
     const mailSchritt = () => verbinden ? 'start' : 'adresse';
     form.onclick = ev => {
@@ -84,8 +86,9 @@ window.Anmelden = (() => {
       });
     };
     form.onsubmit = ev => { ev.preventDefault(); ev.stopPropagation(); ab(); };
-    // Mit der sechsten Ziffer geht der Code von selbst ab, auch beim Einfügen und beim Vorschlag der Tastatur
-    form.oninput = ev => { if (ev.target.id === 'mailcode' && ziffern(ev.target.value).length === 6) ab(); };
+    // Mit der sechsten Ziffer geht der Code von selbst ab, auch beim Einfügen und beim Vorschlag der Tastatur.
+    // Beim Verbinden nicht: Dort ändert der Code das Konto, das bestätigt der Knopf
+    form.oninput = ev => { if (!verbinden && ev.target.id === 'mailcode' && ziffern(ev.target.value).length === 6) ab(); };
     geh('start', false); if (hinweis) fehler(hinweis);
     else if (verbinden) form.querySelector('input')?.focus();
   }

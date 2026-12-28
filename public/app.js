@@ -750,7 +750,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if('codeaus'in D){if(sicher(b,'Wirklich? Der Code gilt dann nicht mehr'))await tu(async()=>{S.wege=await db.codeAus();S.code='';show();say('Der Zugangscode gilt nicht mehr.')},wegFehler)}
  else if('los'in D){put('meta/start',{t:new Date().toISOString()});daten();go(phase().gewaehlt?'heute':'phase')}
  else if('inst'in D){const e=inst;inst=null;if(e){e.prompt();await e.userChoice.catch(()=>{});zeigInst()}}
- else if('pass'in D)await tu(async()=>{await db.passkey();Anmelden.merkePasskey();say('Passkey eingerichtet. Ab jetzt reicht dein Fingerabdruck, dein Gesicht oder die Sperre dieses Geräts.')},'Nicht eingerichtet. Deine anderen Wege gehen weiterhin.');
+ else if('pass'in D)await tu(async()=>{await db.passkey();Anmelden.merkePasskey?.();say('Passkey eingerichtet. Ab jetzt reicht dein Fingerabdruck, dein Gesicht oder die Sperre dieses Geräts.')},'Nicht eingerichtet. Deine anderen Wege gehen weiterhin.');
  else if('push'in D&&push!='an')await tu(async()=>{const n=await db.pushAn();push='an';show();say(n?'Test-Nachricht ist unterwegs.':'Eingeschaltet, aber der Test ging nicht raus.')},(e,o)=>e.message=='blockiert'?'Bitte Mitteilungen für die App in den Handy-Einstellungen erlauben.':ging('Erinnerungen sind noch aus.',true)(e,o));
  else if('push'in D)await tu(async()=>{await db.pushAus();push='aus';show()},ging('Erinnerungen sind noch an.'));
  else if(D.slot||D.uhr||'uhrok'in D){const y=scrollY,s=[...P.slots],i=S.uhr;if(D.slot)S.uhr=+D.slot===i?null:+D.slot;else if(D.uhr&&s[i]){const[k,x]=D.uhr.split(','),m=uMin(s[i]);s[i]=uTxt(k=='h'?+x*60+m%60:Math.floor(m/60)*60+ +x);db.ergaenze('meta/plan',{slots:s})}

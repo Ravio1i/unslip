@@ -108,6 +108,31 @@ test('Ein verbesserter Code geht nach dem Fehlschlag des alten einmal von selbst
   assert.deepEqual(rufe, ['111111', '222222']); assert.equal(fertig.length, 1);
 });
 
+test('Nach einem Erfolg oder wenn das Formular weg ist, geht nichts mehr von selbst ab', async () => {
+  const rufe = [];
+  const konto = { mailStart: async () => ({ challenge: 'c1' }), mailLogin: async (c, code) => { rufe.push(code); await warte(); if (code === '111111') throw Object.assign(new Error('code'), { status: 400 }); return false; } };
+  const gut = await tuer({ wege: { email: true }, konto });
+  gut.form.klick('email'); gut.form.werte.email = 'post@example.com'; gut.form.sende(); await warte();
+  gut.form.tippe('mailcode', '333333'); gut.form.werte.mailcode = '444444'; await warte(); await warte(); await warte();
+  assert.deepEqual(rufe, ['333333']); assert.equal(gut.fertig.length, 1);
+  rufe.length = 0;
+  const fort = await tuer({ wege: { email: true }, konto });
+  fort.form.klick('email'); fort.form.werte.email = 'post@example.com'; fort.form.sende(); await warte();
+  fort.form.tippe('mailcode', '111111'); fort.form.werte.mailcode = '222222'; fort.form.isConnected = false; await warte(); await warte(); await warte();
+  assert.deepEqual(rufe, ['111111']);
+});
+
+test('Beim Verbinden einer Adresse schickt erst der Knopf den Code ab', async () => {
+  const rufe = [], window = {}, form = formular();
+  vm.runInNewContext(quelle, { window, localStorage: { getItem: () => null, setItem() {} }, Konto: { anbieter: async () => ({ email: true }), mailStart: async () => ({ challenge: 'c1' }), mailVerbinden: async (c, code) => { rufe.push(code); } } });
+  await window.Anmelden.zeige(form, { verbinden: true, fertig() {} });
+  form.werte.email = 'post@example.com'; form.sende(); await warte();
+  form.tippe('mailcode', '123456'); await warte();
+  assert.deepEqual(rufe, []);
+  form.sende(); await warte();
+  assert.deepEqual(rufe, ['123456']);
+});
+
 test('Ein falscher Code geht nicht von selbst nochmal ab', async () => {
   const rufe = [];
   const { form } = await tuer({ wege: { email: true }, konto: { mailStart: async () => ({ challenge: 'c1' }), mailLogin: async (c, code) => { rufe.push(code); throw Object.assign(new Error('code'), { status: 400 }); } } });
@@ -129,5 +154,5 @@ test('Ein Wort: An der Tür und im Profil heißt es Passkey', () => {
   assert.ok(!/Fingerabdruck/.test(quelle), 'die Tür');
   assert.match(app, /'Passkey einrichten'/);
   assert.ok(!/Fingerabdruck (einrichten|neu ein)/.test(app), 'Profil und Hilfe');
-  assert.match(app, /await db\.passkey\(\);Anmelden\.merkePasskey\(\)/);
+  assert.match(app, /await db\.passkey\(\);Anmelden\.merkePasskey\?\.\(\)/, 'auch mit einer älteren anmelden.js aus dem Speicher');
 });
