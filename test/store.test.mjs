@@ -13,11 +13,12 @@ function fenster(sp, sv) {
       if (!sv.netz) throw new TypeError('Failed to fetch');
       const antwort = (st, b) => ({ ok: st < 400, status: st, json: async () => b });
       if (sv.status) return antwort(sv.status, {});
+      if (u === '/api/symptide') { await sv.warte; return antwort(200, { abgemeldet: true }); }
       const b = o.body && JSON.parse(o.body);
       if (u === '/api/code') { sv.ich = b.code; return antwort(200, { ich: sv.ich }); }
       if (o.method === 'PUT') sv.docs[b.path] = b.data || { ...sv.docs[b.path], ...b.teil };
       if (o.method === 'DELETE') delete sv.docs[b.path];
-      return antwort(200, { ich: { id: sv.ich, name: 'A' }, docs: { ...sv.docs } });
+      return antwort(200, { ich: { id: sv.ich, name: 'A', symptide: true }, docs: { ...sv.docs } });
     } };
   w.window = w; vm.runInNewContext(QUELLE, w); return w.Konto;
 }
@@ -52,6 +53,12 @@ test('Feldweise Änderungen mischen sich auf dem Server', async () => {
   const sp = geraet(), sv = server(), k = fenster(sp, sv); await k.start(() => {});
   k.ergaenze('meta/zeiten', { bug: { mal: 9 } }); k.ergaenze('meta/zeiten', { baer: { mal: 6 } }); await kurz();
   assert.deepEqual(sv.docs['meta/zeiten'], { bug: { mal: 9 }, baer: { mal: 6 } });
+});
+test('Symptide trennen ändert nur die Anzeige der Person, die getrennt hat', async () => {
+  const sp = geraet(), sv = server(), k = fenster(sp, sv); await k.start(() => {});
+  assert.equal(await k.symptideTrennen(), true); assert.equal(k.ich().symptide, false); await k.sync();
+  let weiter; sv.warte = new Promise(f => { weiter = f; }); const offen = k.symptideTrennen(); await kurz();
+  await k.code('zwei'); await k.sync(); weiter(); await offen; assert.deepEqual([k.ich().id, k.ich().symptide], ['zwei', true]);
 });
 test('Eine Sicherung einer anderen Person wird abgelehnt', async () => {
   const k = fenster(geraet(), server()); await k.start(() => {});

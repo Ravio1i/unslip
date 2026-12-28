@@ -15,13 +15,15 @@
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
   // Wer die App nutzt, steht nur in der Datenbank (Tabelle personen, siehe README), nie hier.
-  // SYMPTIDE_URL: Tagebuch, in das Einheiten und Schmerzangaben auch gehen. Braucht das Secret SYMPTIDE_KEY, ohne passiert nichts
-  "vars": { "SYMPTIDE_URL": "https://app.symptide.workers.dev/api/unslip" },
+  // SYMPTIDE_APP: Tagebuch, mit dem man sich im Profil per Knopf verbindet (ADR-0012). Den Knopf gibt es erst mit dem Secret SYMPTIDE_SECRET
+  // SYMPTIDE_URL: die Verbindung von früher für eine Person, bis sie umgestellt ist. Braucht das Secret SYMPTIDE_KEY, ohne passiert nichts
+  "vars": { "SYMPTIDE_APP": "https://app.sympti.de", "SYMPTIDE_URL": "https://app.symptide.workers.dev/api/unslip" },
   // Dev: dev.unslip.workers.dev, jede Änderung auf main. Eigene Datenbank, nie die echten Einträge. Bindungen erbt eine
-  // Umgebung nicht, darum stehen sie hier noch einmal. Ohne SYMPTIDE_URL geht aus Dev nichts ins Tagebuch.
+  // Umgebung nicht, darum stehen sie hier noch einmal. Dev verbindet sich nur mit dem Dev von Symptide.
   "env": {
     "dev": {
       "name": "dev",
+      "vars": { "SYMPTIDE_APP": "https://dev.sympti.de" },
       "d1_databases": [{ "binding": "DB", "database_name": "unslip-dev", "database_id": "8828be79-3714-4ac2-ad5b-54e5e758f4cc", "jurisdiction": "eu" }],
       "ai": { "binding": "AI" },
       "ratelimits": [{ "name": "BREMSE", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }],

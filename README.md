@@ -9,7 +9,7 @@ For walks only the end time counts (Android suspends the page while the phone is
 - `public/` app (no build step), `src/` server
 - `public/gym.js` gym mode: machines, exercises per phase, sources. `npm test` checks that nothing appears before its phase
 - Text styles are at the top of `public/index.html` (`--f1` to `--f4`, weights 400 and 600). Do not add further sizes. Hints `.phin`, warnings `.phin.warn`, suggestions and questions `.auf`, explanations via `klapp()` in app.js, switches `.schalt` with `role="switch"`
-- Profile (`#mehr`): overview of cards `.grp` with rows `pzeile()`, subpages `erinnern`, `musik`, `konto`, `privat` (list `PROF` in app.js)
+- Profile (`#mehr`): overview of cards `.grp` with rows `pzeile()`, subpages `erinnern`, `musik`, `symptide`, `konto`, `privat` (list `PROF` in app.js)
 - `public/gut.js` "Tut mir gut" (does me good): marked exercises (`meta/gut`) are added to suitable sessions, restrictions take precedence
 - `public/ort.js` office, on the go, sitting only, in bed: which exercises work there and how long the choice applies
 - Preview on "Heute" (Today): `schau()` in app.js shows the suggested session as a swipeable strip with still images from `fig/`
@@ -24,7 +24,8 @@ For walks only the end time counts (Android suspends the page while the phone is
 - `ABWECHSELN` in `public/phase.js`: which sessions alternate on "Heute" per phase. The page "Einheiten" shows your own phase and "Beruhigen" (calming) open, the others folded (`phListe` in app.js)
 - `public/musik.js` music via Spotify (Web API, PKCE without a secret). `ID` is the client ID, empty hides everything. Access is kept only on the device, `musik()` in app.js decides when something plays. Redirect after sign-in: `https://app.unslip.workers.dev/`, exactly like this in the Spotify dashboard
 - `public/rueckblick.js` computes the review on the device. `src/ki.js` turns it into everyday recommendations with Workers AI, only after opting in (`meta/ki` `tipps`) and only from these lines. The AI never recommends exercises
-- `src/symptide.js` transfers sessions, pain and nights of the person with `symptide = 1` in `personen` (address: `SYMPTIDE_URL` in `wrangler.jsonc`) to their Symptide diary, updating the same entry on later changes. Pending items are in the table `symptide`. Key: secret `SYMPTIDE_KEY`, the same value as `UNSLIP_KEY` in Symptide, without it the transfer is off
+- `src/verbindung.js` connects a person to their Symptide diary with a button (profile, `#symptide`): OAuth with PKCE, one key per person, stored encrypted in `symptide_verbindung` ([ADR-0012](docs/adr/0012-symptide-per-knopf-verbinden.md)). The address is `SYMPTIDE_APP` in `wrangler.jsonc`, the button only appears with the secret `SYMPTIDE_SECRET`. The other side is described in Symptide under `docs/connect-unslip.md`
+- `src/symptide.js` transfers sessions, pain and nights of connected people, updating the same entry on later changes. Pending items are in the table `symptide_wartet`. Until it is switched over, the earlier connection of the person with `symptide = 1` in `personen` keeps working (`SYMPTIDE_URL`, secret `SYMPTIDE_KEY`, the same value as `UNSLIP_KEY` in Symptide)
 - `npm run dev` starts it locally, `npm test` checks exercise rules, schedule, push, server (with an in-memory test database) and offline storage
 - The server creates its tables itself. Publishing: see "Versions and deployments"
 - Who uses the app is stored only in the table `personen`, never in the repository: `INSERT INTO personen(id, name, start) VALUES('…', '…', '<SHA-256 of the code, base64url>')`. This takes effect immediately, without a release. Anyone deleted there loses access immediately. Each person has their own code, entries, passkeys and reminders. The code determines who you are.
@@ -43,7 +44,7 @@ For walks only the end time counts (Android suspends the page while the phone is
 
 - Work happens on branches and reaches `main` through a squash-merged pull request. The title is a Conventional Commit in English and determines the version: `feat:` raises the middle number, `fix:` the last one, the others none.
 - Release: Actions > `release` > Run workflow. With `dry_run` it only shows the next version. Without it, the new version goes straight to prod.
-- By hand: Actions > `deploy`, choose environment and version. This is also how to roll back prod to an older version. The database is not rolled back, so only ever add to tables.
+- By hand: Actions > `deploy`, choose environment and version. This is also how to roll back prod to an older version. The database is not rolled back, so only ever add to tables. Versions before the Symptide button do not know its tables: entries waiting there stay until the next update, and "delete all my data" does not remove the connection. Once people have connected, do not roll back prod past that version, or delete `SYMPTIDE_SECRET` and empty `symptide_verbindung`, `symptide_start` and `symptide_wartet` before updating again.
 - The running version is shown at `/version.json`. In an emergency from your own machine: `npm run deploy`.
 
 ### Sign-in secrets
@@ -55,6 +56,14 @@ Set per environment on the Worker, never in the repository. A way only appears i
 - Google: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 - Apple: `APPLE_SERVICES_ID`, `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`
 - Redirect addresses at the provider: `https://dev.unslip.workers.dev/api/auth/google/callback` and the same with `apple`, for prod with `app.unslip.workers.dev`
+
+### Symptide secret
+
+`SYMPTIDE_SECRET`, at least 32 random characters, different for dev and prod. It encrypts the keys for Symptide and turns the button on. If it changes, everyone has to connect again. If it is deleted, the button is gone and nothing is sent over these connections. The earlier connection is separate: to stop it, delete `SYMPTIDE_KEY`.
+
+```
+openssl rand -base64 48 | npx wrangler secret put SYMPTIDE_SECRET --env dev
+```
 
 ### One-time setup
 

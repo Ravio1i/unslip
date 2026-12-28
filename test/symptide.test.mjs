@@ -25,7 +25,7 @@ async function ruf(weg, body, s) {
   const l = neben; neben = []; await Promise.all(l);
   return { st: r.status, o: await r.json(), s: r.headers.get('set-cookie')?.match(/__Host-s=([\w-]*)/)?.[1] };
 }
-const rein = async code => (await ruf('POST /code', { code })).s, wartet = () => env.DB.roh.prepare('SELECT count(*) n FROM symptide').get().n;
+const rein = async code => (await ruf('POST /code', { code })).s, wartet = () => env.DB.roh.prepare('SELECT (SELECT count(*) FROM symptide)+(SELECT count(*) FROM symptide_wartet) n').get().n;
 const lauf = f => { post = []; status = 200; waehrend = null; return f(); };
 
 test('Einträge werden verständlich übersetzt, Notizen bleiben hier', () => {
@@ -65,6 +65,11 @@ test('Löscht eine andere Person ihr Konto, bleibt Wartendes stehen', () => lauf
   await ruf('PUT /doc', { path: 'log/q', data: { kind: 'pain', t, level: 'leicht' } }, a); assert.equal(wartet(), 1);
   assert.equal((await ruf('POST /loeschen', { sicher: 'ja' }, b)).st, 200); assert.equal(wartet(), 1);
   assert.equal((await ruf('POST /loeschen', { sicher: 'ja' }, a)).st, 200); assert.equal(wartet(), 0);
+}));
+test('Was noch in der Warteschlange von früher steht, geht weiter raus', () => lauf(async () => {
+  const a = await rein('AAAA'); status = 500; await ruf('PUT /doc', { path: 'log/frueher', data: { kind: 'pain', t, level: 'leicht' } }, a); status = 200; post = [];
+  env.DB.roh.exec("DELETE FROM symptide_wartet; INSERT INTO symptide VALUES('log/frueher', 'alt', 0, 0)");
+  await sende(env); assert.deepEqual(post.map(p => [p.id, p.data.level]), [['frueher', 1]]); assert.equal(wartet(), 0);
 }));
 test('Ohne Schlüssel passiert nichts, Abgelehntes hält nichts auf', () => lauf(async () => {
   const a = await rein('AAAA'); status = 400;

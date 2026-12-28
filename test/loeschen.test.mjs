@@ -70,9 +70,9 @@ test('Jede Aktion sagt den Stand: kein Netz, Fehler vom Server, keine Antwort un
   assert.match(app,/const tu=async\(f,x\)=>\{b\.disabled=true;const ohne=ohneNetz\(\);try\{await f\(\)\}catch\(e\)\{say\(typeof x=='function'\?x\(e,ohne\):x\)\}/);
   assert.doesNotMatch(app,/Ging nicht\. Bitte nochmal\./);
   const saetze=[...app.matchAll(/ging\('([^']+)'/g)].map(m=>m[1]);
-  assert.equal(new Set(saetze).size,8);assert.equal(saetze.length,8);
+  assert.equal(new Set(saetze).size,10);assert.equal(saetze.length,10);
   // Fest ist nur, was auf dem Server nichts ändert
-  assert.deepEqual([...app.matchAll(/ging\('([^']+)',true\)/g)].map(m=>m[1]).sort(),['Erinnerungen sind noch aus.','Es wurde keine Sicherung gespeichert.','Spotify ist noch nicht verbunden.']);
+  assert.deepEqual([...app.matchAll(/ging\('([^']+)',true\)/g)].map(m=>m[1]).sort(),['Erinnerungen sind noch aus.','Es wurde keine Sicherung gespeichert.','Spotify ist noch nicht verbunden.','Symptide ist noch nicht verbunden.']);
   assert.match(app,/ohneNetz\(\)\?'<div class="ein"><h1>Kein Netz<\/h1>[^\n]*<h1>Unslip antwortet gerade nicht<\/h1>/);
   assert.match(app,/setTimeout\(\(\)=>\{if\(b\.isConnected&&b\.dataset\.sure&&!b\.disabled\)\{delete b\.dataset\.sure;/); // „Löschen?“ bleibt nicht scharf
 });
