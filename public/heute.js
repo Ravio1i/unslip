@@ -44,6 +44,10 @@ globalThis.Heute = (() => {
   // Führt ein Knopf dorthin, wo man gerade herkam, geht er im Verlauf zurück, statt einen Kreis zu bauen
   const schritt = (weg, a, ersetzt) => { const w = weg.slice(-30); if (w.at(-1) === a) return w; if (ersetzt && w.length) return [...w.slice(0, -1), a]; return w.length > 1 && w.at(-2) === a ? w.slice(0, -1) : [...w, a]; };
   const gehtZurueck = (weg, a) => weg.length > 1 && weg.at(-2) === a;
+  // Zwei Spalten am großen Bildschirm (Issue 34): Eine Seite setzt SPALTE an die Stelle, an der die rechte Spalte beginnt.
+  // Genau eine Marke teilt, sonst bleibt die Seite, wie sie ist. Am Handy sind die beiden Hälften unsichtbar (display:contents)
+  const SPALTE = '<!--spalte-->';
+  const spalten = html => { const t = String(html).split(SPALTE); return t.length == 2 && t[0].trim() && t[1].trim() ? `<div class="sp">${t[0]}</div><div class="sp">${t[1]}</div>` : t.join(''); };
   // Tasten im Player (Issue 34). Gibt den Knopf zurück, den die Taste drückt: pp Pause und Weiter, pw und pv nächste und
   // vorige Übung, px „Einheit beenden?“. Ist die Frage offen, gilt nur Escape, und es macht weiter. Die Leertaste auf einem
   // Knopf gehört dem Knopf, gehaltene Tasten und Kürzel des Browsers zählen nicht
@@ -52,5 +56,5 @@ globalThis.Heute = (() => {
     if (frage) return e.key == 'Escape' ? 'weiter' : null;
     return e.key == ' ' ? (aufKnopf ? null : 'pp') : { ArrowRight: 'pw', ArrowLeft: 'pv', Escape: 'px' }[e.key] || null;
   };
-  return { FRISCH, sanft, wieEben, kopie, fehlt, direkt, marke, titel, taste, profilZurueck, versStand, verworfen, holbar, ORT_TEIL, ort, adresse, schritt, gehtZurueck };
+  return { FRISCH, sanft, wieEben, kopie, fehlt, direkt, marke, titel, taste, profilZurueck, versStand, verworfen, holbar, ORT_TEIL, ort, adresse, schritt, gehtZurueck, SPALTE, spalten };
 })();
