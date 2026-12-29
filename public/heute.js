@@ -1,0 +1,22 @@
+// „Heute“ und das Ende einer Einheit (Issue 31): Regeln, die nur Tipparbeit sparen. Reine Funktionen ohne Browser.
+// Keine Frage fällt weg: Der Knopf „Wie um 08:13 …“ speichert nach einem ausdrücklichen Tipp einen neuen Eintrag mit
+// denselben Werten. Angeboten wird er nur, wenn nichts dagegen spricht (siehe wieEben). Welche Einheit passt, entscheidet
+// weiter app.js aus den festen Regeln (ADR-0007).
+globalThis.Heute = (() => {
+  // So lange gilt ein Eintrag als frisch: Dann startet die Einheit ohne neue Frage (wie bisher)
+  const FRISCH = 15 * 6e4, NERV = ['taub', 'schwach'];
+  // Die sanfte Prüfung vor einer Einheit: stark, oder es zieht bis Wade oder Fuß (weit >= 3), und die Einheit ist nicht nur Sanftes
+  const sanft = (lv, weit, ids, sanfte) => (lv == 'stark' || lv != 'keine' && weit >= 3) && !ids.every(x => sanfte.includes(x));
+  // Darf „Wie um …: … Starten“ angeboten werden? Nur für einen älteren Eintrag mit vollständigen Werten, ohne Taubheit oder
+  // Schwäche (die fragt die App eigens nach) und nur, wenn die sanfte Prüfung nichts zu sagen hätte. Sonst bleibt die Frage.
+  const wieEben = ({ alter, lv, weit, stellen = [], ids, sanfte }) => alter >= FRISCH && !!lv && (lv == 'keine' || weit != null)
+    && !stellen.some(s => NERV.includes(s.a)) && !sanft(lv, weit ?? 0, ids, sanfte);
+  // Der neue Eintrag mit denselben Werten. Notiz und Uhrzeit des alten bleiben beim alten
+  const kopie = (l, lv, reach, t) => ({ kind: 'pain', t, level: lv, reach: lv == 'keine' ? 'ruecken' : reach, places: lv == 'keine' ? [] : l.places || [],
+    ...(l.stellen ? { stellen: l.stellen } : {}), ...(l.krib ? { krib: l.krib } : {}) });
+  // Was nach der Einheit noch fehlt, in den Worten der Überschriften. Leer heißt: Speichern geht
+  const fehlt = (f, mitLast) => [!f.lv && 'Wie stark', f.lv && f.lv != 'keine' && !f.dir && 'Seit dem letzten Mal', mitLast && !f.last && 'Wie anstrengend'].filter(Boolean);
+  // Geht es nach dem Speichern ohne die Seite „Gut gemacht“ zurück auf „Heute“? Nur, wenn dort nichts stünde, was man lesen muss
+  const direkt = ({ schlecht, test, unklar, leise, nerv }) => !(schlecht || test || unklar || leise || nerv);
+  return { FRISCH, sanft, wieEben, kopie, fehlt, direkt };
+})();
