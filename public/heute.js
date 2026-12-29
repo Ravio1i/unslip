@@ -21,5 +21,7 @@ globalThis.Heute = (() => {
   // Woran der Knopf „Wie um …“ seinen Eintrag wiedererkennt: Uhrzeit und alles, was der Tipp kopieren würde (Stärke, wie weit,
   // Stellen, Kribbeln). Eine Berichtigung behält die Uhrzeit, ändert aber die Werte. Kurz gehalten als Prüfsumme
   const marke = (l, lv, reach) => { const { t, ...w } = kopie(l, lv, reach, ''); let h = 5381; for (const c of JSON.stringify(w)) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return l.t + '|' + h.toString(36); };
-  return { FRISCH, sanft, wieEben, kopie, fehlt, direkt, marke };
+  // Der Titel des Fensters nennt die Seite (Issue 33): „Verlauf · Unslip“, ohne Überschrift nur „Unslip“
+  const titel = h => { const t = (h || '').replace(/\s+/g, ' ').trim(); return t && t != 'Unslip' ? t + ' · Unslip' : 'Unslip'; };
+  return { FRISCH, sanft, wieEben, kopie, fehlt, direkt, marke, titel };
 })();
