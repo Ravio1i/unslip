@@ -95,7 +95,7 @@ export async function mailPruefe(env, body, jetzt = Date.now()) {
 const verwaist = db => db.prepare('DELETE FROM wege WHERE nutzer NOT IN (SELECT id FROM personen)');
 const finde = async (db, w) => await db.prepare('SELECT w.nutzer FROM wege w JOIN personen p ON p.id=w.nutzer WHERE w.anbieter=? AND w.kennung=?').bind(w.anbieter, w.kennung).first('nutzer')
   || w.adresse && await db.prepare('SELECT w.nutzer FROM wege w JOIN personen p ON p.id=w.nutzer WHERE w.adresse=? LIMIT 1').bind(w.adresse).first('nutzer') || null;
-const merke = (db, w, nutzer) => db.prepare('INSERT OR IGNORE INTO wege(anbieter, kennung, nutzer, adresse) VALUES(?,?,?,?)').bind(w.anbieter, w.kennung, nutzer, w.adresse || null);
+const merke = (db, w, nutzer) => db.prepare('INSERT OR IGNORE INTO wege(anbieter, kennung, nutzer, adresse) SELECT ?1,?2,id,?4 FROM personen WHERE id=?3').bind(w.anbieter, w.kennung, nutzer, w.adresse || null);
 
 // Kennung der Person zu einem geprüften Weg. Dieselbe bestätigte Adresse führt immer zum selben Konto.
 // Neue Konten gibt es nur mit KONTEN_OFFEN=1

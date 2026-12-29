@@ -1,13 +1,13 @@
 // App-Dateien: erst Netz, sonst Kopie. So kommt jede neue Version sofort an und die App läuft auch offline.
 // Adressen mit Zusatz (?...) werden nicht abgelegt, dort steht nach einer Anmeldung bei Spotify ein Code, bei Google oder Apple der Ausgang.
 // Antwortet das Netz 3 Sekunden lang nicht, kommt die Kopie.
-const C = 'disk-1', GEDULD = 3000;
+const C = 'disk-1', GEDULD = 3000, RECHT = /^\/(impressum|datenschutz)(\/|$)/; // eigene Seiten, für sie springt nie die App ein
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(['/', '/hell.js', '/store.js', '/daten.js', '/phase.js', '/erkunden.js', '/steigern.js', '/gym.js', '/gut.js', '/ort.js', '/eigen.js', '/dauer.js', '/heute.js', '/koerper.js', '/nerv.js', '/rueckblick.js', '/musik.js', '/anmelden.js', '/koerper.bin', '/koerper.webp', '/figur.js', '/three.min.js', '/app.js', '/figtree.woff2'])).then(() => skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
-  const kopie = async () => await caches.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' ? await caches.match('/') : null);
+  const kopie = async () => await caches.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && !RECHT.test(u.pathname) ? await caches.match('/') : null);
   const netz = fetch(e.request).then(async r => {
     if (r.ok && !u.search) { const k = r.clone(); await caches.open(C).then(c => c.put(e.request, k)).catch(() => {}); }
     return r;

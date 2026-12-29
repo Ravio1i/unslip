@@ -39,10 +39,10 @@ function anbieter(env, name) {
 export async function start(env, name, url, ich = null, jetzt = Date.now()) {
   const a = anbieter(env, name), zustand = zufall(32), z = new URL(a.auth);
   z.search = new URLSearchParams({ client_id: a.id(env), redirect_uri: `${url.origin}/api/auth/${name}/callback`, response_type: 'code', scope: a.scope, state: zustand, nonce: await nonce(zustand), ...(a.form && { response_mode: 'form_post' }) });
-  if (ich) await env.DB.batch([
+  if (ich && !(await env.DB.batch([
     env.DB.prepare('DELETE FROM verbinden WHERE bis<?').bind(jetzt),
-    env.DB.prepare('INSERT INTO verbinden VALUES(?,?,?)').bind(await hash(zustand), ich, jetzt + 6e5),
-  ]);
+    env.DB.prepare('INSERT INTO verbinden SELECT ?1,id,?3 FROM personen WHERE id=?2').bind(await hash(zustand), ich, jetzt + 6e5),
+  ]))[1].meta.changes) throw new Fehler(401, 'anmelden'); // Konto gerade gelöscht
   return { url: z.href, keks: setzeKeks(zustand, a.form, 600) };
 }
 async function verbindetFuer(db, zustand, jetzt) {

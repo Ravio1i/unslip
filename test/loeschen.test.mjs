@@ -82,7 +82,7 @@ test('Teilerfolge werden nicht als Fehlschlag gemeldet',()=>{
   // Andere Geräte abmelden: Das Neuanmelden der Erinnerungen hat seinen eigenen Fang
   assert.match(app,/await db\.andereAbmelden\(\);let t='Alle anderen Geräte sind abgemeldet[^\n]*\n[^\n]*\n\s*if\(push=='an'\)try\{await db\.pushMelden\(\)\}catch\(_\)\{push='aus';/);
   // Alles löschen: Sind die Erinnerungen schon aus, sagt die Fehlermeldung das dazu
-  assert.match(app,/try\{await db\.pushAus\(\);push='aus'\}catch\(_\)\{\}await db\.allesLoeschen\(\)/);
+  assert.match(app,/try\{await db\.pushAus\(\);push='aus'\}catch\(_\)\{\}const offen=await f\(\);location\.replace/);assert.match(app,/alleWeg\(\(\)=>db\.allesLoeschen\(\),'Nichts gelöscht\.'\)/);assert.match(app,/alleWeg\(\(\)=>db\.kontoLoeschen\(\),'Dein Konto ist noch da\.'\)/);
   assert.match(app,/war=='an'&&push=='aus'\?' Die Erinnerungen sind jetzt aus\.':''/);
   // Das Profil zeigt den neuen Stand, sobald die Warteschlange sich ändert
   assert.match(app,/live\(\);zeigStand\(\);/);

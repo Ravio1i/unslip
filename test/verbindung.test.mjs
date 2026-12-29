@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import worker from '../src/worker.js';
 import { sende } from '../src/symptide.js';
 import { d1 } from './hilfe/d1.mjs';
+import { JA } from './hilfe/ja.mjs';
 
 const O = 'https://test.example', APP = 'https://tagebuch.example', ALT = 'https://alt.example/api/unslip', RUECK = O + '/api/symptide/callback', t = '2026-12-28T10:00:00.000Z';
 const sha = x => createHash('sha256').update(x).digest('base64url'), schmerz = (level = 'leicht') => ({ kind: 'pain', t, level });
@@ -39,7 +40,7 @@ async function aufbau(mehr = {}) {
   };
   const ruf = async (...a) => { const r = await frage(...a); return { st: r.status, o: await r.json(), s: r.headers.get('set-cookie')?.match(/__Host-s=([\w-]*)/)?.[1] }; };
   await ruf('GET /all');
-  const rein = async (id, symptide = 0) => { env.DB.roh.prepare('INSERT INTO personen(id, name, start, symptide) VALUES(?,?,?,?)').run(id, 'Test', sha(id.toUpperCase().repeat(4)), symptide); return (await ruf('POST /code', { code: id.repeat(4) })).s; };
+  const rein = async (id, symptide = 0) => { env.DB.roh.prepare('INSERT INTO personen(id, name, start, symptide) VALUES(?,?,?,?)').run(id, 'Test', sha(id.toUpperCase().repeat(4)), symptide); const { s } = await ruf('POST /code', { code: id.repeat(4) }); await ruf('POST /einwilligung', JA, s); return s; };
   const start = async s => new URL((await ruf('POST /symptide/start', {}, s)).o.url);
   // Wie die Person in Symptide zustimmt: liefert die Rückkehr mit Code
   const zustimmen = (u, wer) => { const code = 'code' + ++sy.nr; sy.codes.set(code, { wer, challenge: u.searchParams.get('code_challenge') }); return `?code=${code}&state=${u.searchParams.get('state')}`; };

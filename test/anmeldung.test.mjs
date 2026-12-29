@@ -4,6 +4,7 @@ import worker from '../src/worker.js';
 import { hash, NEU_JE_IP_TAG, JE_ADRESSE_STUNDE } from '../src/anmeldung.js';
 import { leereLager } from '../src/oidc.js';
 import { d1 } from './hilfe/d1.mjs';
+import { JA } from './hilfe/ja.mjs';
 
 const O = 'https://test.example', b64 = p => Buffer.from(p).toString('base64url'), te = new TextEncoder();
 const rsa = () => crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
@@ -136,7 +137,7 @@ test('Wer aus personen gelöscht ist, kommt auch über verbundene Wege nicht meh
 });
 test('Ein neues Konto beginnt leer und schreibt nichts ins Tagebuch eines anderen', async () => {
   const { env, ruf, perMail, sql } = await aufbau(); Object.assign(env, { SYMPTIDE_KEY: 'k', SYMPTIDE_URL: 'https://test.example/unslip' });
-  const { s } = await perMail(MAIL); assert.deepEqual((await ruf('GET /all', null, { s })).o.docs, {});
+  const { s } = await perMail(MAIL); assert.deepEqual((await ruf('GET /all', null, { s })).o.docs, {}); await ruf('POST /einwilligung', JA, { s });
   assert.equal((await ruf('PUT /doc', { path: 'log/a', data: { kind: 'pain', level: 'leicht', t: '2026-12-27T10:00:00Z' } }, { s })).st, 200);
   const ich = (await ruf('GET /all', null, { s })).o.ich; assert.deepEqual([ich.name, ich.betreiber, ich.symptide], ['', false, false]); assert.equal(sql('SELECT * FROM symptide').length, 0);
 });
