@@ -44,3 +44,10 @@ test('Jede Zeile unter "Mehr" ist ein Weg, auch "Mein Katalog", und die offene L
   assert.equal(mehr.match(/wegZ\(/g).length, 4);
   assert.match(js, /auf=o\.querySelector\('details\[open\]'\)/);
 });
+
+test('"Alle Einheiten" behält geänderte Einheiten wie die Seite Einheiten (Zurück und Vor im Browser)', () => {
+  const m = /const UMDA=\[([^\]]*)\]/.exec(js);
+  assert.ok(m);
+  assert.ok(m[1].includes("'uebungen'"));
+  assert.ok(m[1].includes("'alle'"));
+});
