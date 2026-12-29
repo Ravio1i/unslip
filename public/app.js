@@ -541,8 +541,13 @@ function show(){const vorGezeigt=gezeigt==cur,fo=fokus(),kl=vorGezeigt?new Map([
  if(cur=='konto'&&!vorGezeigt)ladeWege();if(cur=='mail')mailForm();
  if($('kb'))koerperZeigen();else kbVon='';if($('live')){figur($('live'),liveId());loop()}if($('rast'))gUhr();const fr=fragt();if(fr!=fragte&&cur=='heute')scrollTo(0,0);fragte=fr}
 const neuling=()=>!!db.ich().id&&!meta.start;
-const go=(n,statt)=>{msgWeg();if(n!='phase')S.pw=null;S.ow=false;S.uhr=null;S.ml=null;cur=n;show();scrollTo(0,0);kopf();if(location.hash.slice(1)!=n)statt?location.replace('#'+n):location.hash=n};
-addEventListener('hashchange',()=>{if(!da)return;let n=location.hash.slice(1)||'heute';if(n=='danach'&&!S.run&&!holOffene())n='heute';if(n=='vorher'&&!S.vst)n='heute';if(!kennt(n)||n==cur&&$('pl').hidden)return;if(neuling()&&n!='start'){cur='start';return show()}if(!$('pl').hidden)stop();S.pw=null;if(cur!=n)msgWeg();cur=n;show();kopf()});
+// Die Adresse nennt auch die Übung oder Einheit (Heute.adresse), damit Neuladen dieselbe Seite zeigt. weg ist der Weg durch die App:
+// Ein Knopf, der dorthin führt, wo man herkam, geht im Verlauf zurück. Stimmt die Adresse danach nicht, wird sie ersetzt
+let weg=[],ersetzt=false;
+const ortSetz=o=>{const k=Object.hasOwn(Heute.ORT_TEIL,o.n)?Heute.ORT_TEIL[o.n]:'';if(!k||!o.id||S[k]==o.id||!Object.hasOwn(k=='ex'?X:R,o.id))return false;S[k]=o.id;return true};
+const go=(n,statt)=>{msgWeg();if(n!='phase')S.pw=null;S.ow=false;S.uhr=null;S.ml=null;cur=n;show();scrollTo(0,0);kopf();const a=Heute.adresse(n,S);if(location.hash.slice(1)==a)return;
+ if(statt){ersetzt=true;location.replace('#'+a)}else if(Heute.gehtZurueck(weg,a)){history.back();setTimeout(()=>{if(cur==n&&location.hash.slice(1)!=a){ersetzt=true;location.replace('#'+a)}},400)}else location.hash=a};
+addEventListener('hashchange',()=>{if(!da)return;const o=Heute.ort(location.hash);let n=o.n||'heute';weg=Heute.schritt(weg,location.hash.slice(1)||'heute',ersetzt);ersetzt=false;if(n=='danach'&&!S.run&&!holOffene())n='heute';if(n=='vorher'&&!S.vst)n='heute';const neu=kennt(n)&&ortSetz(o);if(!kennt(n)||n==cur&&!neu&&$('pl').hidden)return;if(neuling()&&n!='start'){cur='start';return show()}if(!$('pl').hidden)stop();S.pw=null;if(cur!=n)msgWeg();cur=n;show();kopf()});
 // Zurück während einer Einheit fragt erst nach
 addEventListener('popstate',()=>{if(!$('pl').hidden&&S.hist){S.hist=false;beenden()}});
 // Vollbild-Ablauf
@@ -767,7 +772,7 @@ addEventListener('appinstalled',()=>{inst=null;say('Unslip ist installiert.');ze
 let da=false;
 function tuer(netz,hinweis=''){S.wege=null;da=false;document.documentElement.classList.remove('mitfuss');if(!$('pl').hidden)stop();$('nav').innerHTML='';$('app').innerHTML=netz?`<div class="ein"><img src="/icon-192.png" alt=""><h1>Unslip</h1><p class="mute">Zurück in Bewegung, Schritt für Schritt.</p>${instBox()}<form class="anm" id="tuer"></form></div>`:(ohneNetz()?'<div class="ein"><h1>Kein Netz</h1><p>Zum Anmelden brauchst du einmal eine Verbindung.</p>':'<div class="ein"><h1>Unslip antwortet gerade nicht</h1><p>Dein Netz ist da, der Server meldet sich nicht. Versuch es gleich nochmal.</p>')+'<button class="go" data-nochmal>Nochmal versuchen</button></div>';
  if(netz)Anmelden.zeige($('tuer'),{hinweis,fertig:async(anders,code)=>{if(anders)return location.reload();await los();if(code&&cur!='start')go('mehr')}})}
-async function los(hinweis){const ok=await db.start(()=>da&&tuer(true));if(!ok)return tuer(ok===false,hinweis);da=true;const n=location.hash.slice(1);if(kennt(n)&&!['danach','ende','spaeter','vorher'].includes(n))cur=n;daten();if(neuling())cur='start';
+async function los(hinweis){const ok=await db.start(()=>da&&tuer(true));if(!ok)return tuer(ok===false,hinweis);da=true;const wo=Heute.ort(location.hash),n=wo.n;if(kennt(n)&&!['danach','ende','spaeter','vorher'].includes(n))cur=n;daten();ortSetz(wo);if(wo.id&&cur==n&&location.hash.slice(1)!=Heute.adresse(n,S))history.replaceState(null,'','#'+Heute.adresse(n,S));weg=[location.hash.slice(1)||'heute'];if(neuling())cur='start';
  const bw=+new URLSearchParams(location.search).get('bewegt');if(bw){history.replaceState(null,'','/'+location.hash);if(Math.abs(now()-bw)<TAG)put('log/'+nid(),{kind:'move',t:new Date(bw).toISOString()},'Gezählt.')}
  Musik.fertig().then(async ok=>{if(ok==null)return;if(ok)S.ml=await Musik.listen().catch(()=>null);if(neuling())return;cur='musik';show();location.replace('#musik');say(ok?'Spotify ist verbunden.':'Spotify wurde nicht verbunden.')});
  show();versHol();if(!los.an){los.an=true;db.beobachte(()=>{if(da){daten();if(neuling()&&db.frisch()&&cur!='start')cur='start',show();else if(!neuling()&&cur=='start'&&!S.neuling)go('heute');live();zeigStand();if(db.frisch()&&!los.gemeldet){los.gemeldet=true;db.pushMelden().catch(()=>{});bilder()}}})}pushNeu();

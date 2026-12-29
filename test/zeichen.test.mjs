@@ -111,3 +111,42 @@ test('Profil aus jedem Bereich, Zurück führt dorthin, die Version steht im Pro
   assert.deepEqual(H.versStand('', null), { vers: '', neu: '' });
   assert.match(app, /else if\('neuladen'in D\)location\.reload\(\);/);
 });
+
+// Issue 34: Die Adresse nannte nur die Seite. Neuladen auf #uebung zeigte eine andere Übung, und „Zurück“ baute einen Kreis im Verlauf
+test('Adressen nennen Übung und Einheit, Zurück geht im Verlauf zurück', () => {
+  const H = globalThis.Heute;
+  assert.deepEqual(H.ort('#uebung/cobra'), { n: 'uebung', id: 'cobra' });
+  assert.deepEqual(H.ort('#einheit/e-my8b7uv1sfop'), { n: 'einheit', id: 'e-my8b7uv1sfop' });
+  assert.deepEqual(H.ort('#heute'), { n: 'heute', id: '' });
+  assert.deepEqual(H.ort('verlauf'), { n: 'verlauf', id: '' });
+  for (const h of ['', '#', '#uebung/', '#uebung/a/b', '#uebung/a b', '#uebung/<img>', '#Uebung/x', '#uebung/' + 'a'.repeat(41), null, undefined, 7]) assert.deepEqual(H.ort(h), { n: '', id: '' }, String(h));
+  assert.equal(H.adresse('uebung', { ex: 'cobra' }), 'uebung/cobra');
+  assert.equal(H.adresse('gymex', { ex: 'beinpresse' }), 'gymex/beinpresse');
+  assert.equal(H.adresse('auswahl', { r: 'locker', ex: 'cobra' }), 'auswahl/locker');
+  assert.equal(H.adresse('einheit', { e: 'e-abc1' }), 'einheit/e-abc1');
+  assert.equal(H.adresse('heute', { ex: 'cobra', r: 'locker' }), 'heute', 'andere Seiten tragen nichts');
+  assert.equal(H.adresse('auswahl', { r: '' }), 'auswahl'); assert.equal(H.adresse('uebung', { ex: 'a b' }), 'uebung'); assert.equal(H.adresse('uebung', null), 'uebung');
+  assert.equal(H.adresse('constructor', { ex: 'cobra' }), 'constructor', 'kein geerbter Name zählt als Seite mit Teil');
+  for (const [n, z] of [['uebung', { ex: 'cobra' }], ['auswahl', { r: 'kraft' }], ['einheit', { e: 'e-1' }]]) { const o = H.ort('#' + H.adresse(n, z)); assert.equal(o.n, n); assert.equal(o.id, z[H.ORT_TEIL[n]]); }
+  // Der Weg: vorwärts hängt an, Zurück nimmt weg, Ersetzen tauscht den letzten Schritt, dieselbe Adresse zählt nicht doppelt
+  let w = ['heute'];
+  w = H.schritt(w, 'uebungen'); w = H.schritt(w, 'auswahl/locker'); w = H.schritt(w, 'uebung/bein');
+  assert.deepEqual(w, ['heute', 'uebungen', 'auswahl/locker', 'uebung/bein']);
+  assert.equal(H.gehtZurueck(w, 'auswahl/locker'), true); assert.equal(H.gehtZurueck(w, 'uebungen'), false); assert.equal(H.gehtZurueck(['heute'], 'heute'), false);
+  w = H.schritt(w, 'auswahl/locker'); assert.deepEqual(w, ['heute', 'uebungen', 'auswahl/locker']);
+  assert.deepEqual(H.schritt(w, 'auswahl/locker'), w);
+  assert.deepEqual(H.schritt(w, 'danach', true), ['heute', 'uebungen', 'danach']);
+  assert.deepEqual(H.schritt([], 'heute'), ['heute']);
+  assert.ok(H.schritt(Array.from({ length: 80 }, (_, i) => 's' + i), 'neu').length <= 31, 'der Weg wächst nicht ohne Ende');
+  // In app.js: die Adresse kommt aus Heute.adresse, nur bekannte Übungen und Einheiten werden gewählt, nie geerbte Namen
+  assert.ok(app.includes("const a=Heute.adresse(n,S);if(location.hash.slice(1)==a)return;"));
+  assert.ok(app.includes("else if(Heute.gehtZurueck(weg,a)){history.back();"));
+  assert.ok(app.includes("if(!k||!o.id||S[k]==o.id||!Object.hasOwn(k=='ex'?X:R,o.id))return false;S[k]=o.id;return true"));
+  assert.ok(app.includes("weg=Heute.schritt(weg,location.hash.slice(1)||'heute',ersetzt);ersetzt=false;"));
+  assert.ok(app.includes("const neu=kennt(n)&&ortSetz(o);if(!kennt(n)||n==cur&&!neu&&$('pl').hidden)return;"));
+  // Beim Start: eine unbekannte Kennung bleibt nicht in der Adresse stehen
+  assert.ok(app.includes("daten();ortSetz(wo);if(wo.id&&cur==n&&location.hash.slice(1)!=Heute.adresse(n,S))history.replaceState(null,'','#'+Heute.adresse(n,S));"));
+});
+
+// Ein doppelt vergebener Name hielt die ganze App an, und kein Test merkte es: app.js muss sich wenigstens lesen lassen
+test('app.js lässt sich lesen', () => { assert.doesNotThrow(() => new Function(app)); });
