@@ -165,5 +165,7 @@ test('Ab 900 px zwei Spalten auf Heute und im Verlauf, am Handy bleibt alles, wi
   assert.ok(app.includes("+Heute.spalten((kennt(cur)?V[cur]:V.heute)());fuss();"));
   // Am Handy sind die Hälften unsichtbar, erst ab 900 px stehen sie nebeneinander
   assert.match(html, /\.sp\{display:contents\}@media\(min-width:900px\)\{#app:has\(>\.sp\)\{max-width:1040px;display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\);/);
+  // Der Abstand über „Schmerz im Verlauf“ steht im Stylesheet, sonst bliebe er oben in der rechten Spalte stehen
+  assert.ok(app.includes('<h2 class="sv">Schmerz im Verlauf</h2>')); assert.ok(html.includes('.sv{margin-top:34px}')); assert.ok(html.includes('#app>.sp+.sp>:first-child{margin-top:0;border-top:0}'));
   assert.match(html, /#app>\.sp\{display:block\}/); assert.match(html, /#app:has\(>\.sp\)>:not\(\.sp\)\{grid-column:1\/-1\}/);
 });
