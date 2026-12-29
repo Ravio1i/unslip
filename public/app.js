@@ -276,7 +276,9 @@ function phPruef(){const k=S.pw.p,al=Phase.stand(rows,null).tipp=='beruhigen';re
 const fragt=()=>cur=='heute'&&(S.neu||!last()&&!!(S.q.lv||S.q.bm||S.q.ba||(S.q.st||[]).length));
 // Auf diesen Seiten liegt der Hauptknopf fest unten und ersetzt die Leiste
 const FUSS=['zeit','auswahl','einheit','uebung','gymex','bau','test','danach','spaeter','nacht','vorher'];
-function fuss(){const g=[...$('app').querySelectorAll('.go')].pop(),an=!!g&&!g.hidden&&!g.closest('.card')&&(FUSS.includes(cur)||fragt());document.documentElement.classList.toggle('mitfuss',an);if(an){const d=document.createElement('div');d.className='fuss';$('app').append(d);d.append(g);const f=$('fehlt');if(f)d.append(f)}}
+function fuss(){const g=[...$('app').querySelectorAll('.go')].pop(),an=!!g&&!g.hidden&&!g.closest('.card')&&(FUSS.includes(cur)||fragt());document.documentElement.classList.toggle('mitfuss',an);$('app').style.paddingBottom='';if(an){const d=document.createElement('div');d.className='fuss';$('app').append(d);d.append(g);const f=$('fehlt');
+ // Mit dem Hinweis ist der Fuß höher und bricht bei großer Schrift um: Die Seite lässt so viel Platz, wie er wirklich braucht
+ if(f){d.append(f);$('app').style.paddingBottom=d.offsetHeight+24+'px'}}}
 const V={
 phase(){const s=phase(),i=PI[s.p],h=s.hoch;if(S.pw)return phPruef();return`<button data-go="${S.phVon||'heute'}">Zurück</button><h1 style="margin-top:16px">${s.gewaehlt?'Deine Phase':'In welcher Phase bist du?'}</h1>
  ${s.gewaehlt?`<section class="card" style="padding:18px 18px 6px"><h2>${i.nr}. ${i.n} <small>(${i.en})</small></h2><p>Seit ${new Date(s.seit).toLocaleDateString('de-DE',{day:'numeric',month:'long'})}</p><p><b>Ziel:</b> ${i.ziel}</p><p><b>Das passt:</b> ${i.tun}</p></section>

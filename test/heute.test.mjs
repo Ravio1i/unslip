@@ -109,6 +109,8 @@ test('Ein „wie weit“, das nur vom Eintrag davor stammt, reicht nicht für �
 
 test('Der Fuß mit dem Hinweis verdeckt das Ende der Seite nicht', () => {
   assert.match(html, /#app:has\(\.fuss \.fehlt\)\{padding-bottom:calc\(140px \+ env\(safe-area-inset-bottom,0px\)\)\}/);
+  assert.match(app, /\$\('app'\)\.style\.paddingBottom='';if\(an\)/, 'ohne Fuß gilt wieder der übliche Abstand');
+  assert.match(app, /if\(f\)\{d\.append\(f\);\$\('app'\)\.style\.paddingBottom=d\.offsetHeight\+24\+'px'\}/, 'der Abstand folgt der wirklichen Höhe des Fußes');
 });
 
 test('Der Knopf erkennt seinen Eintrag an Uhrzeit und allem, was kopiert würde, auch nach einer Berichtigung', () => {
