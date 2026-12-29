@@ -68,13 +68,13 @@ test('„Heute“ mit Eintrag: erst der Start, darunter ruhige Zeilen', () => {
   assert.ok(i('bewegBox()}') < i('<details class="ezl">'));
   assert.ok(i('<details class="ezl">') < i('${dRegler()}'), 'Regler und „Andere Einheit“ liegen hinter „Ändern“');
   assert.match(z, /data-go="uebungen">Andere Einheit<\/button><\/details>/);
-  assert.match(z, /\$\{wie\?` data-wie="\$\{E\(Heute\.marke\(l\.t,lvl\(l\),z\)\)\}"`:''\}>\$\{wie\?`Wie um \$\{hm\(l\.t\)\}: \$\{jetztText\(l,z\)\}\. `:''\}Starten, /);
+  assert.match(z, /\$\{wie\?` data-wie="\$\{E\(Heute\.marke\(l,lvl\(l\),RE\[z\?\?0\]\)\)\}"`:''\}>\$\{wie\?`Wie um \$\{hm\(l\.t\)\}: \$\{jetztText\(l,z\)\}\. `:''\}Starten, /);
   assert.match(z, /<button class="w" data-play="\$\{k\}" data-dauer>Es ist jetzt anders<\/button>/);
 });
 
 test('Der Tipp auf „Wie um …“ prüft neu, speichert und startet erst dann', () => {
   const h = app.slice(app.indexOf("else if(D.play&&'wie'in D)"), app.indexOf("else if(D.play&&'dauer'in D)dStart"));
-  assert.match(h, /if\(!l\|\|Heute\.marke\(l\.t,lvl\(l\),reach\(l\)\)!=D\.wie\|\|nichtUeben\(\)\)\{show\(\);return say\(/, 'ein anderer Eintrag oder eine Warnung: nichts speichern, nichts starten');
+  assert.match(h, /if\(!l\|\|Heute\.marke\(l,lvl\(l\),RE\[reach\(l\)\?\?0\]\)!=D\.wie\|\|nichtUeben\(\)\)\{show\(\);return say\(/, 'ein anderer Eintrag oder eine Warnung: nichts speichern, nichts starten');
   assert.ok(h.indexOf('nichtUeben()') < h.indexOf('await put('));
   assert.match(h, /if\(!Heute\.wieEben\(\{alter:now\(\)-T\(l\),lv:lvl\(l\),weit:l\.erbt\?null:reach\(l\)/, 'gilt die Bedingung nicht mehr, läuft der gewohnte Weg mit Frage');
   assert.match(h, /return dStart\(D\.play,bb\)/);
@@ -111,11 +111,13 @@ test('Der Fuß mit dem Hinweis verdeckt das Ende der Seite nicht', () => {
   assert.match(html, /#app:has\(\.fuss \.fehlt\)\{padding-bottom:calc\(140px \+ env\(safe-area-inset-bottom,0px\)\)\}/);
 });
 
-test('Der Knopf erkennt seinen Eintrag an Uhrzeit und Werten, auch nach einer Berichtigung', () => {
-  const m = Heute.marke('2026-01-01T08:13:00.000Z', 'leicht', 1);
-  assert.notEqual(m, Heute.marke('2026-01-01T09:00:00.000Z', 'leicht', 1), 'ein neuerer Eintrag');
-  assert.notEqual(m, Heute.marke('2026-01-01T08:13:00.000Z', 'mittel', 1), 'berichtigt: andere Stärke, gleiche Uhrzeit');
-  assert.notEqual(m, Heute.marke('2026-01-01T08:13:00.000Z', 'leicht', 2), 'berichtigt: anderes „wie weit“, gleiche Uhrzeit');
-  assert.equal(m, Heute.marke('2026-01-01T08:13:00.000Z', 'leicht', 1));
-  assert.equal(Heute.marke('t', 'keine', null), 't|keine|');
+test('Der Knopf erkennt seinen Eintrag an Uhrzeit und allem, was kopiert würde, auch nach einer Berichtigung', () => {
+  const e = { t: '2026-01-01T08:13:00.000Z', level: 'leicht', reach: 'po', places: ['po'] }, m = Heute.marke(e, 'leicht', 'po');
+  assert.equal(m, Heute.marke({ ...e, note: 'Test', id: 'x' }, 'leicht', 'po'), 'was nicht kopiert wird, zählt nicht');
+  assert.notEqual(m, Heute.marke({ ...e, t: '2026-01-01T09:00:00.000Z' }, 'leicht', 'po'), 'ein neuerer Eintrag');
+  assert.notEqual(m, Heute.marke(e, 'mittel', 'po'), 'berichtigt: andere Stärke, gleiche Uhrzeit');
+  assert.notEqual(m, Heute.marke(e, 'leicht', 'ober'), 'berichtigt: anderes „wie weit“, gleiche Uhrzeit');
+  assert.notEqual(m, Heute.marke({ ...e, stellen: [{ a: 'kribbeln', p: [0, 0, 0] }], krib: 'wade' }, 'leicht', 'po'), 'berichtigt: Kribbeln kam dazu');
+  assert.notEqual(m, Heute.marke({ ...e, places: ['po', 'wade'] }, 'leicht', 'po'), 'berichtigt: andere Stelle');
+  assert.ok(m.length < 60);
 });
