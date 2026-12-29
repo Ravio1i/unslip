@@ -124,3 +124,53 @@ test('Der Knopf erkennt seinen Eintrag an Uhrzeit und allem, was kopiert würde,
   assert.notEqual(m, Heute.marke({ ...e, places: ['po', 'wade'] }, 'leicht', 'po'), 'berichtigt: andere Stelle');
   assert.ok(m.length < 60);
 });
+
+// „Als App installieren“ (Issue 41)
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1', IPAD = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15', ANDROID = 'Mozilla/5.0 (Linux; Android 15) Chrome/131.0 Mobile';
+
+test('der Weg zum Installieren: Dialog des Browsers, zwei Schritte am iPhone, sonst keiner', () => {
+  assert.equal(Heute.einbauWeg(true, ANDROID, 5), 'frage');
+  assert.equal(Heute.einbauWeg(false, IPHONE, 5), 'iphone');
+  assert.equal(Heute.einbauWeg(false, IPAD, 5), 'iphone', 'ein iPad meldet sich als Mac mit Fingern');
+  assert.equal(Heute.einbauWeg(false, IPAD, 0), '', 'ein Mac ohne Finger ist kein iPad');
+  assert.equal(Heute.einbauWeg(false, ANDROID, 5), '');
+  assert.equal(Heute.einbauWeg(false, undefined, 0), '');
+});
+
+test('die Karte zum Installieren kommt erst nach der ersten fertigen Einheit und bleibt zu', () => {
+  assert.equal(Heute.einbauZeigen('frage', false, false, 0), false, 'vor dem ersten Erfolg nichts');
+  assert.equal(Heute.einbauZeigen('frage', false, false, 1), true);
+  assert.equal(Heute.einbauZeigen('iphone', false, false, 3), true);
+  assert.equal(Heute.einbauZeigen('frage', false, true, 5), false, 'nach „Jetzt nicht“ bleibt sie zu');
+  assert.equal(Heute.einbauZeigen('frage', true, false, 5), false, 'nicht in der installierten App');
+  assert.equal(Heute.einbauZeigen('', false, false, 5), false, 'ohne Weg keine Karte');
+});
+
+test('die Tür zeigt keinen Hinweis zum Installieren, das Profil erklärt die zwei Schritte am iPhone', () => {
+  const box = app.slice(app.indexOf('const instBox='), app.indexOf('zeigInst=()=>'));
+  assert.match(box, /da&&cur=='heute'&&Heute\.einbauZeigen\(/, 'die Karte gibt es nur angemeldet auf „Heute“');
+  assert.doesNotMatch(box, /:inst&&!alsApp\(\)/, 'kein Knopf mehr ohne Anmeldung oder vor dem ersten Erfolg');
+  assert.match(box, /weg=='iphone'\?IPHONE_WEG/);
+  assert.match(app, /'instweg'in D\)\{instZu=true;zuMerk\('einbau',false\);zeigInst\(\)\}/, '„Jetzt nicht“ wird gemerkt und die Karte neu gezeichnet');
+  assert.match(box, /Heute\.einbauZeigen\(weg,alsApp\(\),instZu\|\|zuLies\(\)\.includes\('einbau'\),Heute\.einbauErfolge\(rows\)\)/, 'die Karte zählt die Erfolge über heute.js');
+  assert.match(box, /instZu\|\|zuLies\(\)\.includes\('einbau'\)/, 'die Karte geht auch zu, wenn der Browser nichts speichern lässt');
+  const tuer = app.slice(app.indexOf('function tuer('), app.indexOf('async function los('));
+  assert.doesNotMatch(tuer, /instBox|data-inst/);
+});
+
+test('das Manifest nennt drei Kurzwege zu Seiten, die es gibt', () => {
+  const m = JSON.parse(lies('manifest.webmanifest'));
+  assert.deepEqual(m.shortcuts.map(s => s.url), ['/#heute', '/#uebungen', '/#akut']);
+  for (const s of m.shortcuts) {
+    assert.ok(s.name && s.icons.length, s.url);
+    assert.match(app, new RegExp('\\n' + s.url.slice(2) + '(\\(\\)\\{|:)'), 'die Seite ' + s.url + ' gibt es');
+  }
+});
+
+test('eine wegen Schmerz abgebrochene Einheit ist kein erster Erfolg', () => {
+  const fertig = { kind: 'session', done: ['gehen'] }, abgebrochen = { kind: 'session', done: ['gehen'], stop: 'gehen' };
+  assert.equal(Heute.einbauErfolge([abgebrochen, { kind: 'pain' }]), 0);
+  assert.equal(Heute.einbauZeigen('frage', false, false, Heute.einbauErfolge([abgebrochen])), false, 'die Karte bleibt weg');
+  assert.equal(Heute.einbauZeigen('frage', false, false, Heute.einbauErfolge([abgebrochen, fertig])), true, 'eine fertige Einheit reicht');
+  assert.equal(Heute.einbauErfolge(undefined), 0);
+});

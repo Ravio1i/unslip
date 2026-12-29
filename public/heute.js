@@ -56,5 +56,14 @@ globalThis.Heute = (() => {
     if (frage) return e.key == 'Escape' ? 'weiter' : null;
     return e.key == ' ' ? (aufKnopf ? null : 'pp') : { ArrowRight: 'pw', ArrowLeft: 'pv', Escape: 'px' }[e.key] || null;
   };
-  return { FRISCH, sanft, wieEben, kopie, fehlt, direkt, marke, titel, taste, profilZurueck, versStand, verworfen, holbar, ORT_TEIL, ort, adresse, schritt, gehtZurueck, SPALTE, spalten };
+  // „Als App installieren“ (Issue 41): nie an der Tür, einmal nach der ersten fertigen Einheit, immer im Profil.
+  // Der Weg: 'frage', wenn der Browser den Dialog selbst anbietet, 'iphone' für die zwei Schritte über „Teilen“
+  // (ein iPad meldet sich als Mac mit Fingern), sonst ''.
+  const einbauWeg = (hatFrage, ua, finger) => hatFrage ? 'frage' : /iPhone|iPad|iPod/.test(ua || '') || /Macintosh/.test(ua || '') && finger > 1 ? 'iphone' : '';
+  // Die Karte auf „Heute“: nur mit einem Weg, nicht in der installierten App, nicht nach „Jetzt nicht“ und erst,
+  // wenn eine Einheit fertig ist.
+  const einbauZeigen = (weg, installiert, zu, einheiten) => !!weg && !installiert && !zu && einheiten > 0;
+  // Der erste Erfolg: fertige Einheiten. Eine wegen Schmerz abgebrochene (stop) zählt nicht, dann passt die Karte nicht.
+  const einbauErfolge = rows => (rows || []).filter(r => r.kind == 'session' && !r.stop).length;
+  return { einbauWeg, einbauZeigen, einbauErfolge, FRISCH, sanft, wieEben, kopie, fehlt, direkt, marke, titel, taste, profilZurueck, versStand, verworfen, holbar, ORT_TEIL, ort, adresse, schritt, gehtZurueck, SPALTE, spalten };
 })();
