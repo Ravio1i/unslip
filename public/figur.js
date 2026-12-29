@@ -232,7 +232,7 @@ function make(canvas,opt={}){
   const w=canvas.clientWidth||opt.w||400,h=canvas.clientHeight||opt.h||300;if(w!=W||h!=H){W=w;H=h;rd.setPixelRatio(opt.pr||Math.min(2,devicePixelRatio||1));rd.setSize(w,h,false);cam.aspect=w/h}
   const vh=2*Math.tan(12*Math.PI/180),need=e.s?Math.max((e.hoch?2.25:2.0)/vh,1.45/(vh*cam.aspect)):Math.max((e.c?1.4:1.15)/vh,2.35/(vh*cam.aspect)),cy=e.hoch?1.02:e.s?.93:e.c||.36,el0=e.s?.1:.27;
   cam.position.set(0,cy+Math.sin(el0)*need,Math.cos(el0)*need);cam.lookAt(0,cy,0);cam.updateProjectionMatrix();rd.render(sc,cam)}
- return{pose,dispose(){rd.dispose();rd.forceContextLoss&&rd.forceContextLoss()}}}
-return{make,has:id=>!!P[id],ids:Object.keys(P),loop:id=>P[id].loop||(id=='gehen'?1:0),rund:id=>!!P[id].rund,
+ return{pose}}
+return{make,has:id=>!!P[id],loop:id=>P[id].loop||(id=='gehen'?1:0),rund:id=>!!P[id].rund,
 // Sprung: t Sekunden seit dem Start. In die Hocke, abspringen, weich landen, kurz halten, aufrichten
 sprung:(id,t)=>!P[id].sp?null:t<.5?t:t<.75?.5+(t-.5)*2:t<1?1-(t-.75)*2:t<2?.5:Math.max(0,2.5-t)}})();
