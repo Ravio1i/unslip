@@ -51,3 +51,35 @@ test('"Alle Einheiten" behält geänderte Einheiten wie die Seite Einheiten (Zur
   assert.ok(m[1].includes("'uebungen'"));
   assert.ok(m[1].includes("'alle'"));
 });
+
+// Der echte Code aus app.js mit einem Speicher im Test
+const klappen = (lager, voll) => {
+  const a = js.indexOf("const ZUK="), quelle = js.slice(a, js.indexOf('\n//', a));
+  const localStorage = { getItem: k => lager.get(k) ?? null, setItem: (k, v) => { if (voll) throw new Error('voll'); lager.set(k, v); }, removeItem: k => lager.delete(k) };
+  return new Function('localStorage', 'sym', quelle + ';return{abschnitt,zuMerk}')(localStorage, () => '<svg></svg>');
+};
+const offen = html => /^<details[^>]* open>/.test(html);
+
+test('Abschnitte sind zuerst offen, lassen sich einklappen und bleiben es nach dem Neuladen', () => {
+  const lager = new Map(), k = klappen(lager);
+  assert.ok(offen(k.abschnitt('erholen', 'Erholen', '<p>Liste</p>')));
+  assert.match(k.abschnitt('erholen', 'Erholen', ''), /<summary><h2>Erholen<\/h2>/);
+  k.zuMerk('erholen', false); k.zuMerk('erholen', false);
+  const neu = klappen(lager);
+  assert.ok(!offen(neu.abschnitt('erholen', 'Erholen', '')));
+  assert.ok(offen(neu.abschnitt('beruhigen', 'Beruhigen', '')), 'andere Abschnitte bleiben offen');
+  neu.zuMerk('erholen', true);
+  assert.ok(offen(neu.abschnitt('erholen', 'Erholen', '')));
+  assert.equal(lager.size, 0);
+});
+
+test('Ein kaputter oder voller Speicher lässt die Abschnitte offen und stört nicht', () => {
+  for (const kaputt of ['{', 'null', '"erholen"', '{"a":1}']) assert.ok(offen(klappen(new Map([['unslip-zu', kaputt]])).abschnitt('erholen', 'Erholen', '')), kaputt);
+  assert.doesNotThrow(() => klappen(new Map(), true).zuMerk('erholen', false));
+});
+
+test('Die Liste nutzt die Abschnitte, „Nach Zeit“ und „Außerdem“ bleiben immer sichtbar', () => {
+  assert.match(js, /map\(i=>abschnitt\(Phase\.IDS\[i-1\],name\(i\),je\(i\)\)\)/);
+  assert.match(js, /addEventListener\('toggle',e=>\{[^\n]*zuMerk\(k,e\.target\.open\)\},true\)/);
+  assert.doesNotMatch(seite('alle'), /abschnitt\(/);
+});
