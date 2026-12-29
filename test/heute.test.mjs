@@ -68,13 +68,15 @@ test('„Heute“ mit Eintrag: erst der Start, darunter ruhige Zeilen', () => {
   assert.ok(i('bewegBox()}') < i('<details class="ezl">'));
   assert.ok(i('<details class="ezl">') < i('${dRegler()}'), 'Regler und „Andere Einheit“ liegen hinter „Ändern“');
   assert.match(z, /data-go="uebungen">Andere Einheit<\/button><\/details>/);
-  assert.match(z, /\$\{wie\?' data-wie':''\}>\$\{wie\?`Wie um \$\{hm\(l\.t\)\}: \$\{jetztText\(l,z\)\}\. `:''\}Starten, /);
+  assert.match(z, /\$\{wie\?` data-wie="\$\{E\(l\.t\)\}"`:''\}>\$\{wie\?`Wie um \$\{hm\(l\.t\)\}: \$\{jetztText\(l,z\)\}\. `:''\}Starten, /);
   assert.match(z, /<button class="w" data-play="\$\{k\}" data-dauer>Es ist jetzt anders<\/button>/);
 });
 
 test('Der Tipp auf „Wie um …“ prüft neu, speichert und startet erst dann', () => {
   const h = app.slice(app.indexOf("else if(D.play&&'wie'in D)"), app.indexOf("else if(D.play&&'dauer'in D)dStart"));
-  assert.match(h, /if\(!l\|\|!Heute\.wieEben\(/, 'gilt die Bedingung nicht mehr, läuft der gewohnte Weg mit Frage');
+  assert.match(h, /if\(!l\|\|l\.t!=D\.wie\|\|nichtUeben\(\)\)\{show\(\);return say\(/, 'ein anderer Eintrag oder eine Warnung: nichts speichern, nichts starten');
+  assert.ok(h.indexOf('nichtUeben()') < h.indexOf('await put('));
+  assert.match(h, /if\(!Heute\.wieEben\(\{alter:now\(\)-T\(l\),lv:lvl\(l\),weit:l\.erbt\?null:reach\(l\)/, 'gilt die Bedingung nicht mehr, läuft der gewohnte Weg mit Frage');
   assert.match(h, /return dStart\(D\.play,bb\)/);
   assert.match(h, /if\(!await put\('log\/'\+nid\(\),Heute\.kopie\(l,lvl\(l\),RE\[reach\(l\)\?\?0\],t\),'Gespeichert\.',1\)\)\{b\.disabled=false;return\}dLos\(D\.play,bb\)/);
 });
@@ -91,6 +93,20 @@ test('Nach der Einheit: der Körper liegt hinter „Stelle zeigen“', () => {
 });
 
 test('heute.js wird geladen und liegt im Cache für offline', () => {
-  assert.ok(html.indexOf('<script src="heute.js"></script>') < html.indexOf('<script src="app.js"'));
+  const h = html.indexOf('<script src="heute.js"></script>'), a = html.indexOf('<script src="app.js"');
+  assert.ok(h >= 0, 'heute.js fehlt in index.html');
+  assert.ok(a >= 0, 'app.js fehlt in index.html');
+  assert.ok(h < a);
   assert.match(lies('sw.js'), /'\/heute\.js'/);
+});
+
+test('Ein „wie weit“, das nur vom Eintrag davor stammt, reicht nicht für „Wie um …“', () => {
+  assert.match(app, /a\.reach\?\{reach:a\.reach,places:\[\]\}:\{erbt:1\}/);
+  assert.match(app, /wie=!!b&&Heute\.wieEben\(\{alter:now\(\)-T\(l\),lv:lvl\(l\),weit:l\.erbt\?null:z,/);
+  assert.equal(Heute.wieEben({ ...basis, weit: null }), false);
+  assert.ok(!('erbt' in Heute.kopie({ level: 'leicht', reach: 'po', erbt: 1 }, 'leicht', 'po', 'neu')));
+});
+
+test('Der Fuß mit dem Hinweis verdeckt das Ende der Seite nicht', () => {
+  assert.match(html, /#app:has\(\.fuss \.fehlt\)\{padding-bottom:calc\(140px \+ env\(safe-area-inset-bottom,0px\)\)\}/);
 });
