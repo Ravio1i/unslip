@@ -63,5 +63,7 @@ globalThis.Heute = (() => {
   // Die Karte auf „Heute“: nur mit einem Weg, nicht in der installierten App, nicht nach „Jetzt nicht“ und erst,
   // wenn eine Einheit fertig ist.
   const einbauZeigen = (weg, installiert, zu, einheiten) => !!weg && !installiert && !zu && einheiten > 0;
-  return { einbauWeg, einbauZeigen, FRISCH, sanft, wieEben, kopie, fehlt, direkt, marke, titel, taste, profilZurueck, versStand, verworfen, holbar, ORT_TEIL, ort, adresse, schritt, gehtZurueck, SPALTE, spalten };
+  // Der erste Erfolg: fertige Einheiten. Eine wegen Schmerz abgebrochene (stop) zählt nicht, dann passt die Karte nicht.
+  const einbauErfolge = rows => (rows || []).filter(r => r.kind == 'session' && !r.stop).length;
+  return { einbauWeg, einbauZeigen, einbauErfolge, FRISCH, sanft, wieEben, kopie, fehlt, direkt, marke, titel, taste, profilZurueck, versStand, verworfen, holbar, ORT_TEIL, ort, adresse, schritt, gehtZurueck, SPALTE, spalten };
 })();

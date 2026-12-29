@@ -152,7 +152,7 @@ test('die Tür zeigt keinen Hinweis zum Installieren, das Profil erklärt die zw
   assert.doesNotMatch(box, /:inst&&!alsApp\(\)/, 'kein Knopf mehr ohne Anmeldung oder vor dem ersten Erfolg');
   assert.match(box, /weg=='iphone'\?IPHONE_WEG/);
   assert.match(app, /'instweg'in D\)\{instZu=true;zuMerk\('einbau',false\);zeigInst\(\)\}/, '„Jetzt nicht“ wird gemerkt und die Karte neu gezeichnet');
-  assert.match(box, /rows\.filter\(r=>r\.kind=='session'&&!r\.stop\)\.length/, 'eine wegen Schmerz abgebrochene Einheit zählt nicht als erster Erfolg');
+  assert.match(box, /Heute\.einbauZeigen\(weg,alsApp\(\),instZu\|\|zuLies\(\)\.includes\('einbau'\),Heute\.einbauErfolge\(rows\)\)/, 'die Karte zählt die Erfolge über heute.js');
   assert.match(box, /instZu\|\|zuLies\(\)\.includes\('einbau'\)/, 'die Karte geht auch zu, wenn der Browser nichts speichern lässt');
   const tuer = app.slice(app.indexOf('function tuer('), app.indexOf('async function los('));
   assert.doesNotMatch(tuer, /instBox|data-inst/);
@@ -165,4 +165,12 @@ test('das Manifest nennt drei Kurzwege zu Seiten, die es gibt', () => {
     assert.ok(s.name && s.icons.length, s.url);
     assert.match(app, new RegExp('\\n' + s.url.slice(2) + '(\\(\\)\\{|:)'), 'die Seite ' + s.url + ' gibt es');
   }
+});
+
+test('eine wegen Schmerz abgebrochene Einheit ist kein erster Erfolg', () => {
+  const fertig = { kind: 'session', done: ['gehen'] }, abgebrochen = { kind: 'session', done: ['gehen'], stop: 'gehen' };
+  assert.equal(Heute.einbauErfolge([abgebrochen, { kind: 'pain' }]), 0);
+  assert.equal(Heute.einbauZeigen('frage', false, false, Heute.einbauErfolge([abgebrochen])), false, 'die Karte bleibt weg');
+  assert.equal(Heute.einbauZeigen('frage', false, false, Heute.einbauErfolge([abgebrochen, fertig])), true, 'eine fertige Einheit reicht');
+  assert.equal(Heute.einbauErfolge(undefined), 0);
 });
