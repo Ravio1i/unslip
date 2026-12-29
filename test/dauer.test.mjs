@@ -76,12 +76,14 @@ test('Selbst gewählte Phase: erst ihre eigenen Übungen, der Rest nur, wenn sie
 test('Übersicht: Entfernen und Tauschen gelten auch nach dem Regler, nie doppelt, nie leer', () => {
   const { geaendert, aendere } = Dauer, l = ['gehen', 'katze', 'bug'];
   assert.equal(geaendert(l, null), l);
-  const weg = aendere(null, 'katze'); assert.deepEqual(geaendert(l, weg), ['gehen', 'bug']); assert.deepEqual(geaendert([...l, 'child'], weg), ['gehen', 'bug', 'child']);
-  let u = aendere(null, 'katze', 'becken'); u = aendere(u, 'becken', 'cobra');
+  const weg = aendere(null, l, 'katze'); assert.deepEqual(geaendert(l, weg), ['gehen', 'bug']); assert.deepEqual(geaendert([...l, 'child'], weg), ['gehen', 'bug', 'child']);
+  let u = aendere(null, l, 'katze', 'becken'); u = aendere(u, l, 'becken', 'cobra');
   assert.deepEqual(geaendert(l, u), ['gehen', 'cobra', 'bug'], 'zweimal tauschen bleibt an derselben Stelle'); assert.deepEqual(u.nein, ['katze', 'becken']);
   assert.deepEqual(geaendert(['gehen', 'katze', 'cobra'], u), ['gehen', 'cobra'], 'steht der Ersatz schon in der Liste, kommt er nur einmal');
-  assert.deepEqual(geaendert(l, aendere(u, 'cobra')), ['gehen', 'bug'], 'auch der Ersatz lässt sich entfernen');
+  assert.deepEqual(geaendert(l, aendere(u, l, 'cobra')), ['gehen', 'bug'], 'auch der Ersatz lässt sich entfernen');
   assert.deepEqual(geaendert(['katze'], weg), ['katze'], 'leer wird die Einheit nie');
+  const alle = { weg: ['gehen', 'bug'], statt: {}, nein: [] }; assert.deepEqual(geaendert(['gehen', 'bug'], aendere(alle, ['gehen', 'bug'], 'bug')), ['gehen'], 'auch danach wirkt das Entfernen');
+  assert.deepEqual(geaendert(['bein', 'fersen'], aendere({ weg: [], statt: { armheben: 'fersen' }, nein: [] }, ['bein', 'fersen'], 'fersen', 'bug')), ['bein', 'bug'], 'der Ersatz steht inzwischen selbst in der Liste');
 });
 test('Ersatz: gleiche Art, nichts aus der Liste, nichts Abgelehntes, nur aus dem Vorrat', () => {
   const e = (x, ids, o = {}) => Dauer.ersatz({ ids, x, vorrat: pool(2), sek, art, ...o });
@@ -97,12 +99,12 @@ test('Ersatz: gleiche Art, nichts aus der Liste, nichts Abgelehntes, nur aus dem
 });
 // app.js braucht einen Browser, deshalb laufen hier nur die herausgelösten Teile mit erfundenem Stand
 test('Was als Ersatz in Frage kommt: nie vor der Phase, nichts Pausiertes, bei starkem Schmerz nur Passendes', () => {
-  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), quelle = app.match(/function umVorrat\(x\)[\s\S]*?\n return\[ePruef.*\n/)[0];
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), quelle = app.match(/function umVorrat\(x\)[\s\S]*?\n const\{gehen,hin\}.*\n/)[0];
   const alle = Object.keys(X), KRAFT = alle.filter(x => art(x) === 'kraft'), SANFT = ['gehen', 'bein', 'atmen'];
   const v = (x, o = {}) => new Function('w', `const{cur,S,Phase,phase,last,nurKat,X,ortPlan,Gym,ALLE,Ort,KRAFT,SANFT,frueh,vorneZu,Erkunden,pausen,ePruef,rows,bad,lvl}=w;${quelle};return umVorrat`)({
     cur: 'zeit', S: { zt: { p: 'stabil' }, r: '' }, Phase, phase: () => ({ heute: 'erholen' }), last: () => null, nurKat: () => [], X, ortPlan: () => ({ jetzt: ['gehen'], auch: ['rueck'] }), Gym: { UEBUNGEN: {} }, ALLE: alle, Ort, KRAFT, SANFT,
-    frueh: () => false, vorneZu: () => false, Erkunden: { GRUPPE: { vorne: ['hinge'] } }, pausen: () => ({ vier: {} }), ePruef: l => ({ gehen: l.filter(y => !KRAFT.includes(y)) }), rows: [], bad: () => false, lvl: l => l.level, ...o })(x);
-  const [gut, sonst] = v('stufe'); assert.ok(gut.length && sonst.some(y => KRAFT.includes(y)));
+    frueh: () => false, vorneZu: () => false, Erkunden: { GRUPPE: { vorne: ['hinge'] } }, pausen: () => ({ vier: {} }), ePruef: l => ({ gehen: l.filter(y => !KRAFT.includes(y)), hin: Object.fromEntries(l.filter(y => KRAFT.includes(y)).map(y => [y, y === 'donkey' ? 'anders' : 'Bein'])) }), rows: [], bad: () => false, lvl: l => l.level, ...o })(x);
+  const [gut, sonst] = v('stufe'); assert.ok(gut.length && sonst.length && sonst.every(y => KRAFT.includes(y) && y !== 'donkey'), 'nur mit demselben Hinweis');
   for (const y of [...gut, ...sonst]) assert.ok(Phase.UEBUNG[y] <= 2 && y !== 'vier' && art(y) !== 'plyometrie', y);
   assert.deepEqual(v('katze')[1], [], 'was passt, wird nie durch etwas weniger Passendes ersetzt');
   assert.deepEqual(v('stufe', { last: () => ({ level: 'stark' }) })[1], []); assert.deepEqual(v('stufe', { rows: [1], bad: () => true })[1], []);
@@ -113,6 +115,17 @@ test('Wischen: senkrecht scrollt der Browser, der Rand bleibt der Zurück-Geste,
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   assert.match(html, /\.wzv\{[^}]*touch-action:pan-y pinch-zoom/); assert.match(html, /\.wzk\{[^}]*visibility:hidden\}/);
   assert.ok(app.includes('e.clientX<RAND||e.clientX>innerWidth-RAND')); assert.match(app, /data-wzm aria-expanded="false" aria-label="\$\{X\[x\]\.n\}: entfernen oder tauschen"/);
+  // Ein zweiter Finger darf eine laufende Geste nicht verlieren
+  assert.ok(app.includes("'pointerdown',e=>{if(!e.isPrimary)return;wg=null;")); assert.equal(app.split('if(!g||e.pointerId!=g.id)return;').length, 4);
+  assert.ok(app.includes("D.go=='abend'){S.um=null;"));
   // Die Änderung gilt nur für dieses Mal: Der Start und ein neues Öffnen vergessen sie, gespeichert wird sie nie
   assert.match(app, /function play\(r,ids,ab\)\{if\(!ids\.length\)return;S\.um=null;/); assert.doesNotMatch(app.match(/function umTu[\s\S]*?\n(?=\/\/)/)[0], /db\.|put\(/);
+});
+test('Nach einer Änderung stimmen „Gemischt“ und der Hinweis zur Zeit', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), quelle = app.match(/const umIds=.*\n/)[0];
+  const d = (b, u, m = 10) => new Function('Dauer', 'umJetzt', 'rdi', 'dMin', quelle.replace(/umJetzt=\(\)=>[^,]*,/, '') + 'return dUm')(Dauer, () => u, l => l.length * 60, () => m)(b);
+  const b = { ids: ['a', 'b', 'c'], dazu: ['b', 'c'], sek: 180, gemischt: true }, u = o => ({ weg: [], statt: {}, nein: [], ...o });
+  assert.equal(d(b, null), b); assert.equal(d(b, u({ weg: ['c'] })).gemischt, false); assert.equal(d(b, u({ weg: ['a'] })).gemischt, true);
+  assert.equal(d({ ...b, dazu: ['c'], gemischt: false }, u({ statt: { b: 'x' } })).gemischt, true, 'ein Ersatz zählt als dazugekommen');
+  assert.equal(d(b, u({ weg: ['c'] })).ueber, false); assert.equal(d(b, u({ weg: ['c'] }), 1).ueber, true);
 });

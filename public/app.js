@@ -170,14 +170,14 @@ function dFrei(){const z=S.zt,n=z.r?Phase.RUNDE[z.r]||1:Phase.nr(z.p),nk=nurKat(
 // Vor dem Start einzelne Übungen herausnehmen oder tauschen, nur für dieses Mal. S.um = {k, weg, statt, nein} gilt für genau diese Übersicht,
 // dauer.js rechnet. Gespeichert wird nichts, eigene Einheiten bleiben, wie sie sind
 const umK=()=>[cur,{auswahl:S.r,einheit:S.e,zeit:S.zt&&(S.zt.r||S.zt.p)}[cur]??ortJetzt(),new Date().toDateString()].join(),umJetzt=()=>S.um&&S.um.k==umK()?S.um:null;
-const umIds=ids=>Dauer.geaendert(ids,umJetzt()),dUm=b=>umJetzt()?{...b,ids:umIds(b.ids),sek:rdi(umIds(b.ids)),knapp:false,laenger:false}:b;
-const umListe=()=>cur=='zeit'?dUm(dFrei()).ids:cur=='auswahl'?umIds(rU(S.r)):cur=='einheit'?umIds(R[S.e].x):dUm(dOrt()).ids;
+const umIds=ids=>Dauer.geaendert(ids,umJetzt()),dUm=b=>{if(!umJetzt())return b;const ids=umIds(b.ids),sek=rdi(ids);return{...b,ids,sek,knapp:false,laenger:false,ueber:sek>dMin()*60,gemischt:rdi(ids.filter(x=>!b.ids.includes(x)||b.dazu.includes(x)))>sek/2}};
+const umBasis=()=>cur=='zeit'?dFrei().ids:cur=='auswahl'?rU(S.r):cur=='einheit'?R[S.e].x:dOrt().ids;
 // Was als Ersatz in Frage kommt: nie eine spätere Phase, nichts Pausiertes, keine Sprünge. Zuerst nur, was laut ePruef gerade passt. Passt die alte
 // Übung selbst gerade weniger, darf es auch eine andere sein, für die derselbe Hinweis gilt, außer es ist stark oder eine Einheit tat nicht gut
 function umVorrat(x){const nr=Phase.nr(phase().heute),n=cur=='zeit'&&!S.zt.r?Math.min(nr,Phase.nr(S.zt.p)):cur=='auswahl'?Math.min(nr,Math.max(Phase.RUNDE[S.r]||1,Phase.UEBUNG[x]||1)):nr,l=last(),nk=nurKat(),ruhig=cur=='auswahl'&&['ruhig','abend'].includes(S.r),gym=!!X[x].gym;
  if(cur=='uebungen'){const p=ortPlan();return[[...p.jetzt,...p.auch],[]]}
  const alle=(gym?Object.keys(Gym.UEBUNGEN):ALLE.filter(y=>!X[y].gym&&!X[y].raus&&!Ort.ORTE.sitzen.x.includes(y)&&!nk.includes(y)&&Phase.UEBUNG[y]<=n&&!(n<2&&KRAFT.includes(y))&&!((frueh()||vorneZu())&&Erkunden.GRUPPE.vorne.includes(y)))).filter(y=>X[y].art!='plyometrie'&&!pausen()[y]&&(!ruhig||SANFT.includes(y)));
- return[ePruef(alle).gehen,gym||ePruef([x]).gehen.length||rows.some(bad)||l&&lvl(l)=='stark'?[]:alle]}
+ const{gehen,hin}=ePruef(alle),grund=ePruef([x]).hin[x];return[gehen,gym||!grund||rows.some(bad)||l&&lvl(l)=='stark'?[]:alle.filter(y=>hin[y]==grund)]}
 function umErsatz(x,ids){const[gut,sonst]=umVorrat(x),o={ids,x,nein:(umJetzt()||{}).nein,sek:y=>dur(y)+8,art:y=>X[y].art,zuletzt:y=>zuletztG()[y]||0,gern:gutJetzt(),max:cur=='zeit'||cur=='uebungen'?dMin()*60:Infinity};
  return Dauer.ersatz({...o,vorrat:gut})||Dauer.ersatz({...o,vorrat:sonst})}
 // Eine Zeile der Übersicht. Wischen schiebt sie zur Seite, der Knopf mit den drei Punkten macht dasselbe für Tastatur und Vorlesehilfe
@@ -185,13 +185,13 @@ const umZeile=(x,mehr='')=>{const li=`<button class="li" data-${X[x].gym?'gex':'
  return nichtUeben()||X[x].raus?li:`<div class="wz"><div class="wzv">${li}<button class="wzm" data-wzm aria-expanded="false" aria-label="${X[x].n}: entfernen oder tauschen">${sym('M5 12h.01M12 12h.01M19 12h.01')}</button></div><div class="wzk"><button data-umweg="${x}" aria-label="Entfernen: ${X[x].n}">Entfernen</button><button data-umneu="${x}" aria-label="Andere vorschlagen: ${X[x].n}">Andere vorschlagen</button></div></div>`};
 // auf: 0 zu, -1 nach links geschoben, 1 nach rechts. Es ist immer nur eine Zeile offen
 function wzAuf(w,auf){for(const o of $('app').querySelectorAll('.wz')){const a=o==w?auf:0;o.dataset.auf=a||'';o.classList.remove('zieh');o.querySelector('.wzv').style.transform='';o.querySelector('.wzm').setAttribute('aria-expanded',!!a)}}
-function umTu(x,neu){const ids=umListe(),i=ids.indexOf(x);if(i<0)return show();if(!neu&&ids.length<2)return say('Das ist die einzige Übung in der Einheit.');
+function umTu(x,neu){const basis=umBasis(),ids=umIds(basis),i=ids.indexOf(x);if(i<0)return show();if(!neu&&ids.length<2)return say('Das ist die einzige Übung in der Einheit.');
  const y=neu?umErsatz(x,ids):'';if(neu&&!y){wzAuf();return say('Gerade passt keine andere Übung an diese Stelle.')}
- S.umVor=S.um;S.um={...Dauer.aendere(umJetzt(),x,y),k:umK()};const oben=scrollY;show();scrollTo(0,oben);
+ S.umVor=S.um;S.um={...Dauer.aendere(umJetzt(),basis,x,y),k:umK()};const oben=scrollY;show();scrollTo(0,oben);
  const k=$('app').querySelectorAll('.wzm');(k[Math.min(i,k.length-1)]||$('app')).focus({preventScroll:true});say(y?`„${X[y].n}“ statt „${X[x].n}“, nur für dieses Mal.`:`„${X[x].n}“ ist für dieses Mal raus.`,0,'liste')}
 // Der Regler. Beim Ziehen tauscht dZeig() nur die Teile mit data-dt aus, damit er unter dem Finger bleibt
 const dRegler=()=>{const m=dMin();return`<div class="dau"><label for="dau"><span>Wie lange?</span><b data-dt="m">${Dauer.text(m)}</b></label><input type="range" id="dau" min="0" max="${Dauer.STUFEN.length-1}" step="1" value="${Dauer.STUFEN.indexOf(m)}" aria-valuetext="${Dauer.text(m)}"><div class="dst" aria-hidden="true">${Dauer.STUFEN.map(x=>`<span>${x}</span>`).join('')}</div></div>`};
-const dHin=b=>`<div data-dt="h">${b.laenger?'<p>Kürzer geht es gerade nicht.</p>':b.knapp&&(S.dz||meta.dauer)?`<p>Mehr passt gerade nicht gut, deshalb nur ${mn(b.sek)}</p>`:''}</div>`;
+const dHin=b=>`<div data-dt="h">${b.ueber?'<p>Mit deiner Änderung dauert es etwas länger.</p>':b.laenger?'<p>Kürzer geht es gerade nicht.</p>':b.knapp&&(S.dz||meta.dauer)?`<p>Mehr passt gerade nicht gut, deshalb nur ${mn(b.sek)}</p>`:''}</div>`;
 function dZeig(){const n=document.createElement('div');n.innerHTML=(kennt(cur)?V[cur]:V.heute)();for(const o of $('app').querySelectorAll('[data-dt]')){const x=n.querySelector(`[data-dt="${o.dataset.dt}"]`);if(x)o.replaceWith(x)}$('dau').setAttribute('aria-valuetext',Dauer.text(dMin()))}
 // Steigerung: steigern.js rechnet, hier wird gefragt und gespeichert. Leichter wird es von selbst, schwerer nur nach einem Ja
 const LAST={leicht:'Leicht, da ging noch mehr',passt:'Genau richtig',schwer:'Schwer'};
@@ -657,11 +657,11 @@ document.addEventListener('input',e=>{if(e.target.id=='dau'){S.dz=Dauer.STUFEN[e
 // Wischen auf einer Übung in der Übersicht. Senkrecht scrollt weiter der Browser (touch-action:pan-y), er bricht die Geste dann selbst ab.
 // Am Bildschirmrand gehört das Wischen der Zurück-Geste von Android. Die Maus nimmt den Knopf
 let wg=null;const RAND=24;
-document.addEventListener('pointerdown',e=>{wg=null;const v=e.target.closest?.('.wzv');if(!v||!e.isPrimary||e.pointerType=='mouse'||e.clientX<RAND||e.clientX>innerWidth-RAND)return;const w=v.parentNode;wg={w,v,id:e.pointerId,x:e.clientX,y:e.clientY,ab:(+w.dataset.auf||0)*(w.clientWidth-56),d:0}});
+document.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;wg=null;const v=e.target.closest?.('.wzv');if(!v||e.pointerType=='mouse'||e.clientX<RAND||e.clientX>innerWidth-RAND)return;const w=v.parentNode;wg={w,v,id:e.pointerId,x:e.clientX,y:e.clientY,ab:(+w.dataset.auf||0)*(w.clientWidth-56),d:0}});
 document.addEventListener('pointermove',e=>{const g=wg;if(!g||e.pointerId!=g.id)return;const x=e.clientX-g.x;if(!g.an){if(Math.abs(x)<10||Math.abs(x)<=Math.abs(e.clientY-g.y))return;g.an=true;g.w.classList.add('zieh')}
  g.d=x;const z=g.ab+x;g.w.dataset.seite=z>0?1:-1;g.v.style.transform=`translateX(${z}px)`});
-document.addEventListener('pointerup',e=>{const g=wg;wg=null;if(!g||!g.an||e.pointerId!=g.id)return;const war=+g.w.dataset.auf||0;wzAuf(g.w,war?(Math.sign(g.d)==-war&&Math.abs(g.d)>40?0:war):Math.abs(g.d)>64?Math.sign(g.d):0)});
-document.addEventListener('pointercancel',()=>{const g=wg;wg=null;if(g&&g.an)wzAuf(g.w,+g.w.dataset.auf||0)});
+document.addEventListener('pointerup',e=>{const g=wg;if(!g||e.pointerId!=g.id)return;wg=null;if(!g.an)return;const war=+g.w.dataset.auf||0;wzAuf(g.w,war?(Math.sign(g.d)==-war&&Math.abs(g.d)>40?0:war):Math.abs(g.d)>64?Math.sign(g.d):0)});
+document.addEventListener('pointercancel',e=>{const g=wg;if(!g||e.pointerId!=g.id)return;wg=null;if(g.an)wzAuf(g.w,+g.w.dataset.auf||0)});
 document.addEventListener('keydown',e=>{const w=e.key=='Escape'&&$('app').querySelector('.wz[data-auf]:not([data-auf=""])');if(w){wzAuf();w.querySelector('.wzm').focus({preventScroll:true})}});
 document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset,t=new Date().toISOString(),wz=b.closest('.wz');
  if(wz&&('wzm'in D||wz.dataset.auf&&b.closest('.wzv')))return wzAuf(wz,wz.dataset.auf?0:-1);if(D.umweg||D.umneu)return umTu(D.umweg||D.umneu,!!D.umneu);
@@ -675,7 +675,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if(b.id=='pt'){if(ortJetzt())S.tonOrt=!S.tonOrt;else S.ton=!S.ton;if(!tonAn())try{speechSynthesis.cancel()}catch(_){}ton();musik()}
  else if('mauf'in D){if(run){run=false;ppZeig();musik()}$('pmu').hidden=true;window.open(Musik.link(),'_blank','noopener')}
  else if(b.id=='pl2')abbrechen();
- else if(D.go=='abend'){S.neu=false;S.r='abend';S.av=cur;go('auswahl')}else if(D.go){S.neu=false;if(D.go=='phase')S.phVon=cur=='mehr'?'mehr':'heute';if(D.go=='mehr'&&!PROF.includes(cur))S.pvon=cur;if(D.go=='nacht'&&S.na.id){S.na={pos:[]};S.txt.na=''}go(D.go);if(D.go=='rueck'){S.rs='';S.fi=null;holeTipps()}}else if('zeit'in D){S.um=null;S.zt=D.zeit?{r:D.zeit}:{p:phase().p};go('zeit')}else if(D.zp){S.zt={p:D.zp};show()}else if('zlos'in D){const b=dUm(dFrei());nichtUeben()||!b.ids.length?show():dStart(b.r,b)}
+ else if(D.go=='abend'){S.um=null;S.neu=false;S.r='abend';S.av=cur;go('auswahl')}else if(D.go){S.neu=false;if(D.go=='phase')S.phVon=cur=='mehr'?'mehr':'heute';if(D.go=='mehr'&&!PROF.includes(cur))S.pvon=cur;if(D.go=='nacht'&&S.na.id){S.na={pos:[]};S.txt.na=''}go(D.go);if(D.go=='rueck'){S.rs='';S.fi=null;holeTipps()}}else if('zeit'in D){S.um=null;S.zt=D.zeit?{r:D.zeit}:{p:phase().p};go('zeit')}else if(D.zp){S.zt={p:D.zp};show()}else if('zlos'in D){const b=dUm(dFrei());nichtUeben()||!b.ids.length?show():dStart(b.r,b)}
  else if(D.play&&'wie'in D){const l=last(),bb=dHeute(D.play);
   // Kam inzwischen ein anderer Eintrag oder eine Warnung an (Abgleich, während eine Notiz offen war), zeigt „Heute“ erst den neuen Stand
   if(!l||Heute.marke(l,lvl(l),RE[reach(l)??0])!=D.wie||nichtUeben()){show();return say('Dein letzter Eintrag hat sich geändert. Schau kurz drauf.')}
