@@ -83,6 +83,8 @@ test('Übersicht: Entfernen und Tauschen gelten auch nach dem Regler, nie doppel
   assert.deepEqual(geaendert(l, aendere(u, l, 'cobra')), ['gehen', 'bug'], 'auch der Ersatz lässt sich entfernen');
   assert.deepEqual(geaendert(['katze'], weg), ['katze'], 'leer wird die Einheit nie');
   const alle = { weg: ['gehen', 'bug'], statt: {}, nein: [] }; assert.deepEqual(geaendert(['gehen', 'bug'], aendere(alle, ['gehen', 'bug'], 'bug')), ['gehen'], 'auch danach wirkt das Entfernen');
+  const l3 = ['bein', 'armheben', 'bauch'], u3 = { weg: ['knieauf', 'armheben', 'bauch'], statt: { bein: 'knieauf' }, nein: [] }; assert.deepEqual(geaendert(l3, u3), l3);
+  assert.deepEqual(geaendert(l3, aendere(u3, l3, 'bein', 'rueck')), ['rueck', 'armheben', 'bauch'], 'auch ein früherer Tausch stört dann nicht');
   assert.deepEqual(geaendert(['bein', 'fersen'], aendere({ weg: [], statt: { armheben: 'fersen' }, nein: [] }, ['bein', 'fersen'], 'fersen', 'bug')), ['bein', 'bug'], 'der Ersatz steht inzwischen selbst in der Liste');
 });
 test('Ersatz: gleiche Art, nichts aus der Liste, nichts Abgelehntes, nur aus dem Vorrat', () => {
@@ -117,7 +119,8 @@ test('Wischen: senkrecht scrollt der Browser, der Rand bleibt der Zurück-Geste,
   assert.ok(app.includes('e.clientX<RAND||e.clientX>innerWidth-RAND')); assert.match(app, /data-wzm aria-expanded="false" aria-label="\$\{X\[x\]\.n\}: entfernen oder tauschen"/);
   // Ein zweiter Finger darf eine laufende Geste nicht verlieren
   assert.ok(app.includes("'pointerdown',e=>{if(!e.isPrimary)return;wg=null;")); assert.equal(app.split('if(!g||e.pointerId!=g.id)return;').length, 4);
-  assert.ok(app.includes("D.go=='abend'){S.um=null;"));
+  assert.ok(app.includes("'pointerup',e=>{const g=wg;if(!g||e.pointerId!=g.id)return;wg=null;")); assert.ok(app.includes("'pointercancel',e=>{const g=wg;if(!g||e.pointerId!=g.id)return;wg=null;"));
+  assert.ok(app.includes("D.go=='abend'){S.um=null;")); assert.ok(app.includes('function show(){if(!UMDA.includes(cur))S.um=null;'));
   // Die Änderung gilt nur für dieses Mal: Der Start und ein neues Öffnen vergessen sie, gespeichert wird sie nie
   assert.match(app, /function play\(r,ids,ab\)\{if\(!ids\.length\)return;S\.um=null;/); assert.doesNotMatch(app.match(/function umTu[\s\S]*?\n(?=\/\/)/)[0], /db\.|put\(/);
 });

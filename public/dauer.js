@@ -47,9 +47,10 @@ globalThis.Dauer = (() => {
   }
   // ids: die Liste ohne Änderung. Steht x dort selbst und zugleich als Ersatz, zählt beides. War alles entfernt und die Liste deshalb wieder ganz da, gilt sie ab jetzt so
   function aendere(u, ids, x, neu) {
-    const { weg = [], statt = {}, nein = [] } = u || {}, jetzt = ids.map(y => statt[y] ?? y), alt = [...Object.keys(statt), ...ids].filter(k => (statt[k] ?? k) === x);
-    const w = jetzt.every(y => weg.includes(y)) ? weg.filter(y => !jetzt.includes(y)) : weg;
-    return { weg: neu ? w : [...w, x], statt: neu ? { ...statt, ...Object.fromEntries(alt.map(k => [k, neu])) } : statt, nein: [...nein, x] };
+    let { weg = [], statt = {}, nein = [] } = u || {};
+    if (ids.every(y => weg.includes(statt[y] ?? y))) { weg = weg.filter(y => !ids.includes(y)); statt = Object.fromEntries(Object.entries(statt).filter(([k]) => !ids.includes(k))); }
+    const alt = [...Object.keys(statt), ...ids].filter(k => (statt[k] ?? k) === x);
+    return { weg: neu ? weg : [...weg, x], statt: neu ? { ...statt, ...Object.fromEntries(alt.map(k => [k, neu])) } : statt, nein: [...nein, x] };
   }
   // Gibt es nichts mehr von derselben Art, geht eine verwandte. Welche verwandt ist, ist eine eigene Festlegung
   const NAH = { ausdauer: 'mobilitaet', mobilitaet: 'dehnung', dehnung: 'mobilitaet', erholung: 'mobilitaet', balance: 'stabilitaet', stabilitaet: 'isometrie', isometrie: 'stabilitaet', kraft: 'isometrie' };
