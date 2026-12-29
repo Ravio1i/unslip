@@ -35,7 +35,7 @@ test('Die Seite überschreibt die Wahl von "Nach Zeit" nicht und startet trotzde
   assert.match(seite('uebungen'), /dFrei\(\{p:phase\(\)\.p\}\)/);
   // Der Knopf sagt selbst, dass er die Einheit dieser Seite startet: Die Seite erscheint auch als Ersatz unter anderer Adresse
   assert.match(seite('uebungen'), /data-zlos="hier"/);
-  assert.match(js, /'zlos'in D\)\{const b=dFrei\(D\.zlos\?\{p:phase\(\)\.p\}:null\)/);
+  assert.match(js, /'zlos'in D\)\{const b=D\.zlos\?dFrei\(\{p:phase\(\)\.p\}\):dUm\(dFrei\(\)\)/);
 });
 
 test('Jede Zeile unter "Mehr" ist ein Weg, auch "Mein Katalog", und die offene Liste bleibt beim Ziehen offen', () => {
