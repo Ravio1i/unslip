@@ -70,3 +70,22 @@ test('Aus der Adresse wird nur eine eigene Seite aufgerufen, nie eine geerbte Me
   assert.equal(kennt('heute'), true);
   for (const n of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) assert.equal(kennt(n), false, n);
 });
+
+// Issue 34: Der Player hatte keine Tasten
+test('Player: Leertaste hält an, Pfeile wechseln die Übung, Escape fragt nach dem Beenden', async () => {
+  await import('../public/heute.js');
+  const t = (key, o = {}, e = {}) => globalThis.Heute.taste({ key, ...e }, { frage: false, aufKnopf: false, ...o });
+  assert.deepEqual([' ', 'ArrowRight', 'ArrowLeft', 'Escape'].map(k => t(k)), ['pp', 'pw', 'pv', 'px']);
+  for (const k of ['Enter', 'a', 'ArrowUp', 'ArrowDown', 'Tab']) assert.equal(t(k), null, k);
+  // Die Leertaste auf einem Knopf drückt diesen Knopf, nicht noch einmal Pause
+  assert.equal(t(' ', { aufKnopf: true }), null);
+  assert.equal(t('ArrowRight', { aufKnopf: true }), 'pw');
+  // Ist die Frage offen, steht alles still: Nur Escape gilt, und es macht weiter
+  assert.equal(t('Escape', { frage: true }), 'weiter');
+  for (const k of [' ', 'ArrowRight', 'ArrowLeft']) assert.equal(t(k, { frage: true }), null, k);
+  // Gehaltene Tasten und Kürzel des Browsers zählen nicht
+  for (const m of ['repeat', 'altKey', 'ctrlKey', 'metaKey', 'shiftKey']) assert.equal(t('ArrowLeft', {}, { [m]: true }), null, m);
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /if\(\$\('pl'\)\.hidden\|\|e\.defaultPrevented\)return;const k=Heute\.taste\(e,/);
+  assert.match(app, /if\(!b\|\|b\.disabled\|\|b\.hidden\)return;e\.preventDefault\(\);b\.click\(\)/);
+});

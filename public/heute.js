@@ -23,5 +23,13 @@ globalThis.Heute = (() => {
   const marke = (l, lv, reach) => { const { t, ...w } = kopie(l, lv, reach, ''); let h = 5381; for (const c of JSON.stringify(w)) h = (h * 33 ^ c.codePointAt(0)) >>> 0; return l.t + '|' + h.toString(36); };
   // Der Titel des Fensters nennt die Seite (Issue 33): „Verlauf · Unslip“, ohne Überschrift nur „Unslip“
   const titel = h => { const t = (h || '').replace(/\s+/g, ' ').trim(); return t && t != 'Unslip' ? t + ' · Unslip' : 'Unslip'; };
-  return { FRISCH, sanft, wieEben, kopie, fehlt, direkt, marke, titel };
+  // Tasten im Player (Issue 34). Gibt den Knopf zurück, den die Taste drückt: pp Pause und Weiter, pw und pv nächste und
+  // vorige Übung, px „Einheit beenden?“. Ist die Frage offen, gilt nur Escape, und es macht weiter. Die Leertaste auf einem
+  // Knopf gehört dem Knopf, gehaltene Tasten und Kürzel des Browsers zählen nicht
+  const taste = (e, { frage, aufKnopf }) => {
+    if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null;
+    if (frage) return e.key == 'Escape' ? 'weiter' : null;
+    return e.key == ' ' ? (aufKnopf ? null : 'pp') : { ArrowRight: 'pw', ArrowLeft: 'pv', Escape: 'px' }[e.key] || null;
+  };
+  return { FRISCH, sanft, wieEben, kopie, fehlt, direkt, marke, titel, taste };
 })();

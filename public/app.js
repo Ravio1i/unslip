@@ -581,11 +581,13 @@ function play(r,ids,ab){if(!ids.length)return;$('msg').textContent='';S.run={r,i
 const ton=()=>{const a=tonAn(),o=$('pst');o.disabled=!a;o.setAttribute('aria-checked',a&&stimme);$('pt').setAttribute('aria-checked',a);o.innerHTML=PA+'M4 5h16v11h-9l-4 4v-4H4z'+(a&&stimme?'M8 9h8M8 12h5':'M9.5 8l5 5M14.5 8l-5 5')+'" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';$('pt').innerHTML=PA+(tonAn()?'M4 9v6h4l5 4V5L8 9zM16 8q3 4 0 8':'M4 9v6h4l5 4V5L8 9zM16 9l5 6M21 9l-5 6')+'" stroke="currentColor" stroke-width="2"/></svg>'};
 // Beenden und Abbrechen fragen nach, damit ein Fehltipp keine Einheit kostet. Solange die Frage offen ist, steht alles still
 function frageAuf(titel,rest){if(run){run=false;ppZeig();musik();uhrNeu()}
- const o=$('pfr');o.setAttribute('aria-label',titel);o.innerHTML=`<b>${titel}</b>${rest}`;o.hidden=false;o.querySelector('button').focus()}
+ const o=$('pfr');o.setAttribute('aria-label',titel);o.innerHTML=`<b>${titel}</b>${rest}`;o.hidden=false;(o.querySelector('[data-pr="weiter"]')||o.querySelector('button')).focus()}
 function beenden(){
  // Früher zurück vom Spaziergang: Ab der Hälfte zählt er, mit der Zeit, die es wirklich war
  if(rausJetzt()&&left<Q[qi].s/2){S.run.fehlt=Math.max(0,left);if(!S.run.getan.includes(Q[qi].id))S.run.getan.push(Q[qi].id)}
- frageAuf('Einheit beenden?',`<button data-pr="weiter">Weitermachen</button>${S.run.getan.length&&S.run.r!='test'?'<button data-pr="ende">Beenden und eintragen</button>':''}<button data-pr="weg">Verwerfen</button>`)}
+ // Verwerfen ist der leise Knopf und liegt nie ganz unten, wo der Daumen ruht (Issue 34): Dort steht, was nichts kostet
+ const ende=S.run.getan.length&&S.run.r!='test',weg='<button class="rand" data-pr="weg">Verwerfen</button>',w='<button data-pr="weiter">Weitermachen</button>';
+ frageAuf('Einheit beenden?',ende?w+weg+'<button data-pr="ende">Beenden und eintragen</button>':weg+w)}
 // Weitermachen liegt unten, wo eben noch der Abbrechen-Knopf war: Ein doppelter Tipp bricht so nichts ab
 function abbrechen(){const test=S.run.r=='test';frageAuf(`${test?'Test':'Übung'} wirklich abbrechen?`,`${test?'':'<p>Die Einheit endet dann, und ich schlage die Übung 7 Tage lang nicht vor.</p>'}<button data-pr="halt">Ja, abbrechen</button><button data-pr="weiter">Weitermachen</button>`)}
 const statt=()=>{const h=S.hist;S.hist=false;return h};
@@ -815,6 +817,8 @@ document.addEventListener('pointerdown',e=>{if(S.gkg&&e.target.closest&&e.target
 document.addEventListener('pointerup',kgLos);document.addEventListener('pointercancel',kgLos);
 document.addEventListener('focusout',e=>{if(e.target.id=='gkg')kgFertig()});
 document.addEventListener('keydown',e=>{if(e.target.id=='gkg'&&e.key=='Enter'){e.preventDefault();e.target.blur()}});
+// Tasten im Player (Issue 34): Leertaste hält an, die Pfeile wechseln die Übung, Escape fragt nach dem Beenden
+document.addEventListener('keydown',e=>{if($('pl').hidden||e.defaultPrevented)return;const k=Heute.taste(e,{frage:!$('pfr').hidden,aufKnopf:!!e.target.closest?.('button,input,textarea,select,a')}),b=k&&(k=='weiter'?$('pfr').querySelector('[data-pr="weiter"]'):$(k));if(!b||b.disabled||b.hidden)return;e.preventDefault();b.click()});
 document.addEventListener('change',async e=>{const i=e.target;if(i.id=='dau'){db.setze('meta/dauer',{m:Dauer.STUFEN[i.value]});S.dz=0;return}if(i.id=='datei'&&i.files[0]){try{const n=await db.laden(JSON.parse(await i.files[0].text()));say(n+' Einträge geladen.')}catch(f){say(f.message=='person'?'Diese Sicherung gehört einer anderen Person.':f.geladen?`Nur ${f.geladen} von ${f.von} Einträgen geladen. Bitte mit gutem Netz nochmal.`:'Die Datei passt nicht oder es gibt kein Netz.')}i.value=''}});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 // Zurück aus Symptide steht in der Adresse, wie es ausging (rueckruf in src/verbindung.js)
