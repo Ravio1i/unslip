@@ -94,3 +94,11 @@ test('Die Sicherung enthält auch, was ohne Einwilligung auf dem Gerät wartet',
   assert.deepEqual(JSON.parse(JSON.stringify((await k.sicherung()).docs)), { 'log/x': { t: '0' }, 'meta/m': { b: 2, c: 3 }, 'log/a': { t: '1' } });
   assert.equal(k.offen(), 2, 'die Sicherung sendet nichts');
 });
+test('Ein Abgleich, der beim Löschen noch lief, bringt nichts zurück', async () => {
+  for (const weg of ['kontoLoeschen', 'allesLoeschen']) {
+    const sp = geraet(), sv = server(); sv.docs['log/x'] = { t: '0' }; const k = fenster(sp, sv); await k.start(() => {});
+    let los; sv.halt = new Promise(r => { los = r; }); const alt = k.sync(); await kurz(5);
+    await k[weg](); los(); await alt; await kurz();
+    assert.deepEqual([n(k), k.ich().id, sp.getItem('disk-ich'), sp.getItem('disk-kopie')], [0, undefined, null, null], weg);
+  }
+});

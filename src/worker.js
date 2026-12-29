@@ -172,8 +172,7 @@ async function api(req, env, ctx) {
     }
     case 'POST /einwilligung':
       if (body.gesundheit !== true || body.alter !== true || body.fassung !== FASSUNG) return json({ fehler: 'daten' }, 400);
-      await willigeEin(db, ich);
-      return json({ ok: true });
+      return await willigeEin(db, ich, await hash(keks(req))) ? json({ ok: true }) : ABGEMELDET();
     case 'PUT /doc':
       if (body.teil) {
         if (!/^meta\//.test(body.path) || !gueltig(body.path, body.teil)) return json({ fehler: 'daten' }, 400);

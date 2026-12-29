@@ -83,6 +83,11 @@ test('Verschwindet die Einwilligung während des Speicherns, erfährt es die App
     const r = await ruf(weg, body, a); assert.deepEqual([r.st, r.o.fehler], [403, 'einwilligung'], weg); assert.equal(sql('SELECT * FROM eintraege').length, 0);
   }
 });
+test('Ein Ja, das sich mit dem Löschen überschneidet, hebt den Widerruf nicht auf', async () => {
+  const { env, sql, leg, ruf, a } = await aufbau();
+  dazwischen(env, /INTO einwilligungen/, () => leg("DELETE FROM sitzungen WHERE nutzer='A'")); // so wie bei „Alle meine Daten löschen“, die Person bleibt
+  assert.equal((await ruf('POST /einwilligung', JA, a)).st, 401); assert.equal(sql('SELECT * FROM einwilligungen').length, 0);
+});
 test('Wird das Konto gleichzeitig gelöscht, bleibt weder ein neuer Code noch ein Push-Ziel liegen', async () => {
   for (const [weg, body, tab, st] of [['POST /code/neu', {}, 'codes', 401], ['POST /push', { endpoint: 'https://fcm.googleapis.com/x' }, 'pushziele', 200]]) {
     const { env, sql, leg, ruf, a } = await aufbau(); await ruf('POST /einwilligung', JA, a);

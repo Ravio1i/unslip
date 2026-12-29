@@ -76,7 +76,8 @@ test('der Deploy füllt die Seiten nach den Tests aus, bekommt das Secret gereic
   assert.ok(d.includes('if [ ! -e deploy/rechtliches.mjs ] && [ ! -e public/impressum ] && [ ! -e public/datenschutz ]; then'));
   // Von Hand geht es denselben Weg, aber in einer Kopie
   const h = lies('deploy/von-hand.sh'); assert.equal(JSON.parse(lies('package.json')).scripts.deploy, 'deploy/von-hand.sh');
-  assert.ok(h.indexOf('mktemp -d') < h.indexOf('node deploy/rechtliches.mjs "$kopie/public"') && h.indexOf('node deploy/rechtliches.mjs') < h.indexOf('--assets "$kopie/public"'));
+  const stellen = ['mktemp -d', 'node deploy/rechtliches.mjs "$kopie/public"', '--assets "$kopie/public"'].map(t => h.indexOf(t));
+  assert.ok(stellen[0] >= 0 && stellen[0] < stellen[1] && stellen[1] < stellen[2], String(stellen));
   for (const n of ['deploy.yml', 'release.yml']) assert.match(wf(n), /^      IMPRESSUM: \$\{\{ secrets\.IMPRESSUM \}\}$/m, n);
   assert.match(lies('deploy/smoke-test.sh'), /for check in start stand recht daten;/);
 });
