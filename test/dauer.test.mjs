@@ -120,7 +120,7 @@ test('Wischen: senkrecht scrollt der Browser, der Rand bleibt der Zurück-Geste,
   // Ein zweiter Finger darf eine laufende Geste nicht verlieren
   assert.ok(app.includes("'pointerdown',e=>{if(!e.isPrimary)return;wg=null;")); assert.equal(app.split('if(!g||e.pointerId!=g.id)return;').length, 4);
   assert.ok(app.includes("'pointerup',e=>{const g=wg;if(!g||e.pointerId!=g.id)return;wg=null;")); assert.ok(app.includes("'pointercancel',e=>{const g=wg;if(!g||e.pointerId!=g.id)return;wg=null;"));
-  assert.ok(app.includes("D.go=='abend'){S.um=null;")); assert.ok(app.includes('function show(){if(!UMDA.includes(cur))S.um=null;'));
+  assert.ok(app.includes("D.go=='abend'){S.um=null;")); assert.ok(app.includes("cur='heute';if(!UMDA.includes(cur))S.um=null;const vorGezeigt"));
   // Die Änderung gilt nur für dieses Mal: Der Start und ein neues Öffnen vergessen sie, gespeichert wird sie nie
   assert.match(app, /function play\(r,ids,ab\)\{if\(!ids\.length\)return;S\.um=null;/); assert.doesNotMatch(app.match(/function umTu[\s\S]*?\n(?=\/\/)/)[0], /db\.|put\(/);
 });

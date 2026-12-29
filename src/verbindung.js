@@ -32,10 +32,11 @@ const formular = (env, weg, felder) => fetch(`${env.SYMPTIDE_APP}/api/oauth/${we
 export async function starte(env, ich, sitzung, url, jetzt = Date.now()) {
   if (!geht(env)) throw new Fehler(503, 'aus');
   const zustand = zufall(32), pruefer = zufall(32), z = new URL(env.SYMPTIDE_APP + '/api/oauth/authorize');
-  await env.DB.batch([
+  const [, neu] = await env.DB.batch([
     env.DB.prepare('DELETE FROM symptide_start WHERE bis<? OR nutzer=?').bind(jetzt, ich),
-    env.DB.prepare('INSERT INTO symptide_start(zustand, nutzer, sitzung, pruefer, bis) VALUES(?,?,?,?,?)').bind(await hash(zustand), ich, sitzung, pruefer, jetzt + FRIST),
+    env.DB.prepare('INSERT INTO symptide_start(zustand, nutzer, sitzung, pruefer, bis) SELECT ?1,id,?3,?4,?5 FROM personen WHERE id=?2').bind(await hash(zustand), ich, sitzung, pruefer, jetzt + FRIST),
   ]);
+  if (!neu.meta.changes) throw new Fehler(401, 'anmelden'); // Konto gerade gelöscht
   z.search = new URLSearchParams({ response_type: 'code', client_id: 'unslip', redirect_uri: rueck(url), state: zustand, code_challenge: await hash(pruefer), code_challenge_method: 'S256' });
   return { url: z.href };
 }

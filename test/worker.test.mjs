@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import worker from '../src/worker.js';
 import { d1 } from './hilfe/d1.mjs';
+import { JA } from './hilfe/ja.mjs';
 
 const O = 'https://test.example', sha = c => createHash('sha256').update(c).digest('base64url');
 const personen = db => { db.roh.exec('CREATE TABLE personen(id TEXT PRIMARY KEY, name TEXT NOT NULL, start TEXT NOT NULL, betreiber INTEGER NOT NULL DEFAULT 0, symptide INTEGER NOT NULL DEFAULT 0)'); for (const [id, name, c, eins] of [['eins', 'A', 'AAAA', 1], ['zwei', 'B', 'BBBB', 0]]) db.roh.prepare('INSERT INTO personen VALUES(?,?,?,?,?)').run(id, name, sha(c), eins, eins); return db; };
@@ -12,7 +13,7 @@ async function ruf(weg, body, { s, ...kopf } = {}) {
   const r = await worker.fetch(new Request(O + '/api' + p, { method: m, headers: { origin: O, ...(s ? { cookie: '__Host-s=' + s } : {}), ...kopf }, body: m === 'GET' ? undefined : JSON.stringify(body ?? {}) }), env);
   return { st: r.status, o: await r.json(), s: r.headers.get('set-cookie')?.match(/__Host-s=([\w-]*)/)?.[1] };
 }
-const rein = async c => (await ruf('POST /code', { code: c })).s;
+const rein = async c => { const { s } = await ruf('POST /code', { code: c }); await ruf('POST /einwilligung', JA, { s }); return s; };
 
 test('Ohne Anmeldung und von fremder Herkunft geht nichts', async () => {
   assert.equal((await ruf('GET /all')).st, 401);

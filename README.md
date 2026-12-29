@@ -31,6 +31,8 @@ For walks only the end time counts (Android suspends the page while the phone is
 - The server creates its tables itself. Publishing: see "Versions and deployments"
 - Who uses the app is stored only in the table `personen`, never in the repository: `INSERT INTO personen(id, name, start) VALUES('…', '…', '<SHA-256 of the code, base64url>')`. This takes effect immediately, without a release. Anyone deleted there loses access immediately. Each person has their own code, entries, passkeys and reminders. The code determines who you are.
 - `src/anmeldung.js`, `src/oidc.js`, `public/anmelden.js`: sign-in with a code by email, Google and Apple, connected and disconnected in the profile (ADR-0010). The same confirmed address always leads to the same account. Address and identifier are only stored as an HMAC (table `wege`), never in plain text. One way other than a passkey always stays. New accounts are only created with the variable `KONTEN_OFFEN=1`, it stays off until privacy policy, consent and account deletion exist ([issue #2](https://github.com/trashures/unslip/issues/2))
+- `src/einwilligung.js`: explicit consent to health data (ADR-0013, table `einwilligungen`). Without it the server takes no entries, sends no reminders and passes nothing on. If the purpose changes, raise `FASSUNG` there and in `public/store.js`, then the app asks again. A new table with a column `nutzer` also belongs into `KONTO` in `src/worker.js`, a test checks it
+- `public/impressum/`, `public/datenschutz/`: legal notice and privacy policy with placeholders. The deploy fills them in from the secret `IMPRESSUM` (`deploy/rechtliches.mjs`)
 - Sign-in with an access code: access code, then passkey. The database only holds the SHA-256 of each code. Creating a new code in the app replaces the old one, the new hash is then in the table `codes`. Locked out: delete the person's row there, then `start` from `personen` applies again.
 - `public/daten.js` `NOT`: the warning signs, change them only in this one place. `public/erkunden.js` `pausen`: which exercises pause after an abort or a bad test
 - Sessions are saved immediately at the end (`offen: true`), the answer afterwards goes into the same entry
@@ -45,8 +47,8 @@ For walks only the end time counts (Android suspends the page while the phone is
 
 - Work happens on branches and reaches `main` through a squash-merged pull request. The title is a Conventional Commit in English and determines the version: `feat:` raises the middle number, `fix:` the last one, the others none.
 - Release: Actions > `release` > Run workflow. With `dry_run` it only shows the next version. Without it, the new version goes straight to prod.
-- By hand: Actions > `deploy`, choose environment and version. This is also how to roll back prod to an older version. The database is not rolled back, so only ever add to tables. Versions before the Symptide button do not know its tables: entries waiting there stay until the next update, and "delete all my data" does not remove the connection. Once people have connected, do not roll back prod past that version, or delete `SYMPTIDE_SECRET` and empty `symptide_verbindung`, `symptide_start` and `symptide_wartet` before updating again.
-- The running version is shown at `/version.json`. In an emergency from your own machine: `npm run deploy`.
+- By hand: Actions > `deploy`, choose environment and version. This is also how to roll back prod to an older version. The database is not rolled back, so only ever add to tables. Versions before the Symptide button do not know its tables: entries waiting there stay until the next update, and "delete all my data" does not remove the connection. Once people have connected, do not roll back prod past that version, or delete `SYMPTIDE_SECRET` and empty `symptide_verbindung`, `symptide_start` and `symptide_wartet` before updating again. Versions before the consent step store entries without asking and have no legal pages, so only roll back that far for as long as it takes to fix the problem.
+- The running version is shown at `/version.json`. In an emergency from your own machine: `IMPRESSUM="$(cat <file>)" npm run deploy -- prod`. The file has the same four lines as the secret `IMPRESSUM` and must stay outside the repository. The script fills a temporary copy, so the address never ends up in the working tree.
 
 ### Sign-in secrets
 
@@ -71,8 +73,9 @@ openssl rand -base64 48 | npx wrangler secret put SYMPTIDE_SECRET --env dev
 Already done, listed here in case it has to be set up again:
 
 1. Databases, the Workers `dev` and `app` and a separate "Test" login for dev
-2. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write. Workers Editor cannot create a new Worker, that takes `npx wrangler deploy --env dev` by hand
-3. Settings > General > Pull Requests: "Pull request title" as the default for squash merges
+2. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write. Workers Editor cannot create a new Worker, that takes `npm run deploy -- dev` (or `prod`) by hand, see above
+3. Repository secret `IMPRESSUM` with four lines: name, street with number, postal code with city, email address. Without it no deploy runs
+4. Settings > General > Pull Requests: "Pull request title" as the default for squash merges
 
 ## Contributing
 

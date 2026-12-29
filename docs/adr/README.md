@@ -16,3 +16,4 @@ Short, one page per decision. The ADRs themselves are in German. New ADR: copy `
 | [0010](0010-anmeldewege.md) | Google, Apple and a code by email lead to the account besides the passkey | Proposed | [#4](https://github.com/trashures/unslip/issues/4) |
 | [0011](0011-coderabbit-prueft-pull-requests.md) | CodeRabbit comments on pull requests but decides nothing | Accepted |  |
 | [0012](0012-symptide-per-knopf-verbinden.md) | Everyone connects Symptide with a button and has their own key | Proposed | [#42](https://github.com/trashures/unslip/issues/42) |
+| [0013](0013-einwilligung-und-konto-loeschen.md) | Nothing is stored without explicit consent, deleting is the withdrawal | Proposed | [#2](https://github.com/trashures/unslip/issues/2) |

@@ -172,18 +172,19 @@ test('Ab 900 px zwei Spalten auf Heute und im Verlauf, am Handy bleibt alles, wi
 
 // Issue 30: Vor dem ersten Benutzen stand eine Textwand von fast zwei Bildschirmen mit einem Knopf für alles
 test('Der Anfang hat zwei Schritte: erst Grenzen und Warnzeichen, dann die Einträge in vier Zeilen', () => {
-  const start = app.slice(app.indexOf('start:()=>S.st2?'), app.indexOf('\n', app.indexOf('start:()=>S.st2?'))), [zwei, eins] = start.split('`:`');
+  const eins = app.slice(app.indexOf('start:()=>S.st2?V.einwilligung():'), app.indexOf('\n', app.indexOf('start:()=>S.st2?'))), zwei = app.slice(app.indexOf('\neinwilligung(){'), app.indexOf('\nprivat:'));
   // Schritt 1: die festen Texte unverändert, kein Wort zum Datenschutz, ein Knopf, der nur weiterführt
   assert.ok(eins.includes('Die Übungen sind ein allgemeiner Vorschlag bei Rückenschmerzen, die ins Bein ziehen. Sie sind nicht auf dich abgestimmt. Hat dir deine Praxis oder Physio etwas anderes gesagt, gilt das.'));
   assert.ok(eins.includes('<h2>Hör auf, wenn</h2><p>der Schmerz weiter ins Bein zieht oder stärker wird.</p>${notBox()}<button class="go" data-weiter2>Verstanden</button>'));
   assert.ok(!eins.includes('PRIV') && !eins.includes('data-los'));
   // Schritt 2: vier kurze Zeilen, der ganze Text bleibt darunter, erst dieser Knopf merkt den Anfang
-  assert.ok(zwei.includes('PRIV_KURZ().map') && zwei.includes('<details><summary>Alles genau</summary><p>${PRIV()}</p></details><button class="go" data-los>'));
+  assert.ok(zwei.includes('PRIV_KURZ().map') && zwei.includes('<details><summary>Alles genau</summary><p>${PRIV()}</p>') && zwei.includes('<button class="go" data-los>Einverstanden</button>'));
   assert.ok(!zwei.includes('notBox'));
   const kurz = app.match(/const PRIV_KURZ=\(\)=>\[(.*)\];/)[1];
   assert.equal(kurz.split(/['`],[`']/).length, 4);
   for (const w of ['Datenbank in der EU', 'Kopie auf diesem Gerät', 'siehst nur du sie', 'technisch einsehen', 'KI schreibt Empfehlungen nur, wenn du sie', 'Löschen kannst du alles im Profil']) assert.ok(kurz.includes(w), w);
-  assert.ok(app.includes("else if('weiter2'in D){S.st2=true;show();scrollTo(0,0);$('app').querySelector('h1')?.focus()}"));
-  assert.ok(app.includes("else if('los'in D){S.st2=false;put('meta/start',{t:new Date().toISOString()});"));
+  assert.ok(app.includes("else if('weiter2'in D){if(!fehltJa())return losgeht();S.st2=true;show();scrollTo(0,0);$('app').querySelector('h1')?.focus()}"));
+  assert.ok(app.includes("else if('los'in D){if($('ja').reportValidity())await tu(async()=>{await db.einwilligen();losgeht()}"));
+  assert.ok(app.includes("function losgeht(){S.st2=false;const neu=neuling();if(neu){put('meta/start',{t:new Date().toISOString()});"));
   assert.equal(app.split("put('meta/start'").length, 2, 'nur der zweite Knopf merkt, dass der Anfang gelesen ist');
 });
