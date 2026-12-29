@@ -103,13 +103,15 @@ async function schluessel(db) {
 const schreibe = (db, ich, pfad, daten) => db.prepare(`INSERT INTO eintraege SELECT ?1,?2,?3,?4 WHERE ${gilt('?1')} ON CONFLICT(nutzer, path) DO UPDATE SET data=?3, t=?4`).bind(ich, pfad, JSON.stringify(daten), typeof daten.t === 'string' ? daten.t : null);
 // Nur einzelne Felder ändern, null löscht das Feld
 const ergaenze = (db, ich, pfad, teil) => db.prepare(`INSERT INTO eintraege SELECT ?1,?2,json_patch('{}',?3),NULL WHERE ${gilt('?1')} ON CONFLICT(nutzer, path) DO UPDATE SET data=json_patch(data,?3)`).bind(ich, pfad, JSON.stringify(teil));
+// Hat die Prüfung im selben Schritt etwas abgelehnt? Dann darf die App den Eintrag nicht für gesendet halten
+const fehlt = r => !r.meta.changes, OHNE_JA = () => json({ fehler: 'einwilligung' }, 403), ABGEMELDET = () => json({ fehler: 'anmelden' }, 401);
 // Ein in der App erstellter Code (codes) ersetzt den aus personen
 const werHat = async (db, code) => db.prepare('SELECT p.id FROM personen p LEFT JOIN codes c ON c.nutzer=p.id WHERE coalesce(c.code, p.start)=?').bind(await hash(code)).first('id');
 const ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 Zeichen, 20 davon sind 100 Bit
 const neuerCode = () => [...crypto.getRandomValues(new Uint8Array(20))].map(b => ZEICHEN[b & 31]).join('');
 const gueltig = (p, d) => PFAD.test(p) && d && typeof d === 'object' && !Array.isArray(d) && JSON.stringify(d).length < 20000;
 
-// Was Gesundheitsdaten annimmt oder weitergibt. Lesen, Herunterladen und Löschen gehen immer
+// Was Gesundheitsdaten annimmt oder weitergibt. Abrufen, Herunterladen und Löschen gehen immer
 const NUR_MIT = ['PUT /doc', 'POST /import', 'POST /empfehlungen', 'POST /push', 'POST /push/test', 'POST /symptide/start'];
 // Alles zu einer Person außer dem, was Verbindung.loese löscht. Ein Test vergleicht das mit den Tabellen
 const EINTRAEGE = ['eintraege', 'meldungen', 'pushziele', 'passkeys', 'sitzungen', 'einwilligungen'], KONTO = [...EINTRAEGE, 'codes', 'wege', 'verbinden'];
@@ -156,7 +158,7 @@ async function api(req, env, ctx) {
   // Ein noch offenes Fenster der vorher angemeldeten Person darf nichts in dieses Konto schreiben
   if (![null, ich].includes(req.headers.get('x-ich'))) return json({ fehler: 'person' }, 409);
 
-  if (NUR_MIT.includes(weg) && !await eingewilligt(db, ich)) return json({ fehler: 'einwilligung' }, 403);
+  if (NUR_MIT.includes(weg) && !await eingewilligt(db, ich)) return OHNE_JA();
 
   // Läuft nach der Antwort weiter und darf scheitern, der Eintrag ist da schon gespeichert
   const nebenbei = () => { if (symptideAn(env)) ctx?.waitUntil(anSymptide(env).catch(e => console.log('Symptide', String(e)))); };
@@ -175,11 +177,10 @@ async function api(req, env, ctx) {
     case 'PUT /doc':
       if (body.teil) {
         if (!/^meta\//.test(body.path) || !gueltig(body.path, body.teil)) return json({ fehler: 'daten' }, 400);
-        await ergaenze(db, ich, body.path, body.teil).run();
-        return json({ ok: true });
+        return fehlt(await ergaenze(db, ich, body.path, body.teil).run()) ? OHNE_JA() : json({ ok: true });
       }
       if (!gueltig(body.path, body.data)) return json({ fehler: 'daten' }, 400);
-      await db.batch([schreibe(db, ich, body.path, body.data), ...merkeVor(env, ich, body.path, body.data)]);
+      if (fehlt((await db.batch([schreibe(db, ich, body.path, body.data), ...merkeVor(env, ich, body.path, body.data)]))[0])) return OHNE_JA();
       nebenbei();
       return json({ ok: true });
     case 'DELETE /doc':
@@ -189,7 +190,7 @@ async function api(req, env, ctx) {
     case 'POST /import': {
       const e = Object.entries(body.docs || {});
       if (!e.length || !e.every(([p, d]) => gueltig(p, d))) return json({ fehler: 'daten' }, 400);
-      for (let i = 0; i < e.length; i += 50) await db.batch(e.slice(i, i + 50).map(([p, d]) => schreibe(db, ich, p, d)));
+      for (let i = 0; i < e.length; i += 50) if ((await db.batch(e.slice(i, i + 50).map(([p, d]) => schreibe(db, ich, p, d)))).some(fehlt)) return OHNE_JA();
       return json({ n: e.length });
     }
     case 'POST /empfehlungen': {
@@ -204,8 +205,8 @@ async function api(req, env, ctx) {
     case 'POST /passkey/start': return json({ challenge: await neueFrage(db) });
     case 'POST /passkey':
       if (![-7, -257].includes(body.alg) || !await pruefeClient(db, unb64(body.client), 'webauthn.create', url.origin)) return json({ fehler: 'passkey' }, 400);
-      await db.prepare('INSERT INTO passkeys VALUES(?,?,?,?)').bind(String(body.id), ich, String(body.spki), body.alg).run();
-      return json({ ok: true });
+      // Wird gleichzeitig das Konto gelöscht, darf davon nichts übrig bleiben, auch kein Passkey und kein Code
+      return fehlt(await db.prepare('INSERT INTO passkeys SELECT ?1,id,?3,?4 FROM personen WHERE id=?2').bind(String(body.id), ich, String(body.spki), body.alg).run()) ? ABGEMELDET() : json({ ok: true });
     // Handy verloren: alles außer dieser Anmeldung beenden, auch Fingerabdrücke und Erinnerungen
     case 'POST /abmelden/andere':
       await db.batch([
@@ -216,8 +217,7 @@ async function api(req, env, ctx) {
       return json({ ok: true });
     case 'POST /code/neu': {
       const c = neuerCode();
-      await db.prepare('INSERT OR REPLACE INTO codes VALUES(?,?)').bind(ich, await hash(c)).run();
-      return json({ code: c });
+      return fehlt(await db.prepare('INSERT OR REPLACE INTO codes SELECT id,?2 FROM personen WHERE id=?1').bind(ich, await hash(c)).run()) ? ABGEMELDET() : json({ code: c });
     }
     case 'GET /wege': return json(await liste(db, ich));
     case 'POST /wege/verbinden': { const z = await Oidc.start(env, String(body.anbieter), url, ich); return json({ url: z.url }, 200, { 'set-cookie': z.keks }); }
@@ -233,6 +233,8 @@ async function api(req, env, ctx) {
       const ganz = weg === 'POST /konto/loeschen';
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
       const symptideKey = await Verbindung.loese(env, ich, [
+        // Offene Codes per E-Mail hängen an der Adresse, die steht nur in wege. Darum zuerst
+        ...(ganz ? [db.prepare('DELETE FROM mailcodes WHERE adresse IN (SELECT adresse FROM wege WHERE nutzer=?)').bind(ich)] : []),
         ...(ganz ? KONTO : EINTRAEGE).map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)),
         db.prepare('DELETE FROM symptide WHERE EXISTS (SELECT 1 FROM personen WHERE id=? AND symptide=1)').bind(ich),
         ...(ganz ? [db.prepare('DELETE FROM personen WHERE id=?').bind(ich)] : []),
@@ -248,7 +250,7 @@ async function api(req, env, ctx) {
       const u = URL.canParse(body.endpoint) && new URL(body.endpoint);
       if (!u || u.protocol !== 'https:' || !DIENST.test(u.hostname)) return json({ fehler: 'daten' }, 400);
       await db.batch([
-        db.prepare('INSERT OR REPLACE INTO pushziele VALUES(?,?)').bind(u.href, ich),
+        db.prepare(`INSERT OR REPLACE INTO pushziele SELECT ?1,?2 WHERE ${gilt('?2')}`).bind(u.href, ich),
         db.prepare('DELETE FROM pushziele WHERE nutzer=?1 AND rowid NOT IN (SELECT rowid FROM pushziele WHERE nutzer=?1 ORDER BY rowid DESC LIMIT 10)').bind(ich),
         db.prepare("INSERT OR REPLACE INTO kv VALUES('origin',?)").bind(url.origin),
       ]);

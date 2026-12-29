@@ -31,7 +31,7 @@ test('die Datenschutzerklärung nennt jeden Dienst, den der Code anspricht, und 
   for (const name of [...dienste, 'Cloudflare', 'Mozilla', 'Microsoft', 'mailbox.org', 'KI-Modell']) assert.ok(d.includes(name), name);
   const { CODE_MINUTEN } = await import('../src/anmeldung.js'), w = lies('src/worker.js');
   assert.ok(d.includes(`bis zu ${w.match(/SITZUNG = (\d+) \* TAG/)[1]} Tage angemeldet`)); assert.ok(d.includes(`Der Code gilt ${CODE_MINUTEN} Minuten`));
-  assert.match(w, /DELETE FROM meldungen WHERE ms<\?'\)\.bind\(ms - 3 \* TAG\)/); assert.match(d, /etwa drei Tage lang/);
+  assert.match(w, /DELETE FROM meldungen WHERE ms<\?'\)\.bind\(ms - 3 \* TAG\)/); assert.match(d, /Texte der Mitteilungen, etwa drei Tage lang, und die Zustelladresse deines Geräts, bis du/);
   assert.match(d, /Art\. 9 Abs\. 2 lit\. a DSGVO/); assert.match(d, /mindestens 16 Jahre/); assert.match(d, /höchstens 30 Tagen/);
   for (const t of ['Alle meine Daten löschen', 'Konto löschen', 'Daten und Datenschutz']) { assert.ok(d.includes(`„${t}“`), t); assert.ok(lies('public/app.js').includes(t), t); }
 });
@@ -72,6 +72,11 @@ test('der Deploy füllt die Seiten nach den Tests aus, bekommt das Secret gereic
   const d = wf('_deploy.yml');
   assert.ok(d.indexOf('run: npm test') < d.indexOf('node deploy/rechtliches.mjs public') && d.indexOf('node deploy/rechtliches.mjs public') < d.indexOf('wrangler deploy --env'));
   assert.match(d, /name: Impressum und Datenschutz ausfüllen\n        env:\n          IMPRESSUM: \$\{\{ secrets\.IMPRESSUM \}\}/);
+  // Eine Version von vor diesen Seiten lässt sich weiter deployen, fehlt nur das Skript, bricht es ab
+  assert.ok(d.includes('if [ ! -e deploy/rechtliches.mjs ] && [ ! -e public/impressum ] && [ ! -e public/datenschutz ]; then'));
+  // Von Hand geht es denselben Weg, aber in einer Kopie
+  const h = lies('deploy/von-hand.sh'); assert.equal(JSON.parse(lies('package.json')).scripts.deploy, 'deploy/von-hand.sh');
+  assert.ok(h.indexOf('mktemp -d') < h.indexOf('node deploy/rechtliches.mjs "$kopie/public"') && h.indexOf('node deploy/rechtliches.mjs') < h.indexOf('--assets "$kopie/public"'));
   for (const n of ['deploy.yml', 'release.yml']) assert.match(wf(n), /^      IMPRESSUM: \$\{\{ secrets\.IMPRESSUM \}\}$/m, n);
   assert.match(lies('deploy/smoke-test.sh'), /for check in start stand recht daten;/);
 });

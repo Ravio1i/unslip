@@ -74,6 +74,27 @@ test('Konto löschen entfernt alles dieser Person aus jeder Tabelle und lässt a
   assert.deepEqual([da('A'), da('B')], [[], mitNutzer]); assert.deepEqual(sql('SELECT id FROM personen').map(z => z.id), ['B']);
   assert.deepEqual([(await ruf('GET /all', null, a)).st, (await ruf('POST /code', { code: 'AAAA' })).st, (await ruf('GET /all', null, b)).st], [401, 401, 200]);
 });
+// Lässt etwas genau zwischen der Prüfung am Anfang und dem Speichern passieren
+const dazwischen = (env, muster, f) => { const echt = env.DB.prepare; env.DB.prepare = sql => { if (muster.test(sql)) { env.DB.prepare = echt; f(); } return echt(sql); }; };
+test('Verschwindet die Einwilligung während des Speicherns, erfährt es die App und behält den Eintrag', async () => {
+  for (const [weg, body] of [['PUT /doc', eintrag], ['PUT /doc', { path: 'meta/x', teil: { a: 1 } }], ['POST /import', { docs: { 'log/eins': eintrag.data } }]]) {
+    const { env, sql, leg, ruf, a } = await aufbau(); await ruf('POST /einwilligung', JA, a);
+    dazwischen(env, /INSERT INTO eintraege/, () => leg('DELETE FROM einwilligungen'));
+    const r = await ruf(weg, body, a); assert.deepEqual([r.st, r.o.fehler], [403, 'einwilligung'], weg); assert.equal(sql('SELECT * FROM eintraege').length, 0);
+  }
+});
+test('Wird das Konto gleichzeitig gelöscht, bleibt weder ein neuer Code noch ein Push-Ziel liegen', async () => {
+  for (const [weg, body, tab, st] of [['POST /code/neu', {}, 'codes', 401], ['POST /push', { endpoint: 'https://fcm.googleapis.com/x' }, 'pushziele', 200]]) {
+    const { env, sql, leg, ruf, a } = await aufbau(); await ruf('POST /einwilligung', JA, a);
+    dazwischen(env, new RegExp('INTO ' + tab), () => { leg("DELETE FROM personen WHERE id='A'"); leg('DELETE FROM einwilligungen'); });
+    const r = await ruf(weg, body, a); assert.equal(r.st, st, weg); assert.equal(r.o.code, undefined); assert.equal(sql(`SELECT * FROM ${tab}`).length, 0);
+  }
+});
+test('Konto löschen nimmt auch offene Codes per E-Mail mit, die nur an der Adresse hängen', async () => {
+  const { sql, leg, ruf, a } = await aufbau();
+  for (const [n, x] of [['A', 'adresse-a'], ['B', 'adresse-b']]) { leg('INSERT INTO wege VALUES(?,?,?,?)', 'email', x, n, x); leg('INSERT INTO mailcodes(id, adresse, code, bis) VALUES(?,?,?,?)', n, x, 'c', 9e15); }
+  await ruf('POST /konto/loeschen', { sicher: 'ja' }, a); assert.deepEqual(sql('SELECT id FROM mailcodes').map(z => z.id), ['B']);
+});
 test('Die App schickt die Fassung, die der Server verlangt, und fragt mit zwei Haken, die nicht gesetzt sind', () => {
   const lies = n => readFileSync(new URL('../public/' + n, import.meta.url), 'utf8'), app = lies('app.js');
   assert.equal(+lies('store.js').match(/FASSUNG = (\d+)/)[1], FASSUNG);

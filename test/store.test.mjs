@@ -20,6 +20,7 @@ function fenster(sp, sv) {
       if (o.method === 'PUT' && sv.ohneJa) return antwort(403, { fehler: 'einwilligung' });
       if (o.method === 'PUT') sv.docs[b.path] = b.data || { ...sv.docs[b.path], ...b.teil };
       if (o.method === 'DELETE') delete sv.docs[b.path];
+      if (u === '/api/all' && sv.halt) { const alt = !sv.ohneJa; await sv.halt; return antwort(200, { ich: { id: sv.ich, einwilligung: alt }, docs: {} }); }
       return antwort(200, { ich: { id: sv.ich, name: 'A', symptide: true, einwilligung: !sv.ohneJa }, docs: { ...sv.docs } });
     } };
   w.window = w; vm.runInNewContext(QUELLE, w); return w.Konto;
@@ -70,7 +71,26 @@ test('Eine Sicherung einer anderen Person wird abgelehnt', async () => {
 test('Ohne Einwilligung bleibt Ungesendetes auf dem Gerät und geht nach dem Ja hinaus', async () => {
   const sp = geraet(), sv = server(); sv.ohneJa = true; const k = fenster(sp, sv); await k.start(() => {});
   k.setze('log/a', { t: '1' }); k.loesche('log/b'); await kurz();
-  assert.equal(await k.sync(), true); assert.deepEqual([k.ich().einwilligung, k.offen(), n(k), Object.keys(sv.docs).length], [false, 2, 1, 0]);
+  assert.equal(await k.sync(), true); assert.deepEqual([k.ich().einwilligung, k.offen(), n(k), Object.keys(sv.docs).length], [false, 1, 1, 0]);
   await k.einwilligen(); assert.equal(k.ich().einwilligung, true); await kurz();
   assert.deepEqual([k.offen(), Object.keys(sv.docs)], [0, ['log/a']]);
+});
+
+test('Ohne Einwilligung kommen Löschungen trotzdem an und werden vom Ja nicht zurückgeholt', async () => {
+  const sp = geraet(), sv = server(); sv.ohneJa = true; sv.docs = { 'log/alt': { t: '0' }, 'log/c': { t: '0' } }; const k = fenster(sp, sv); await k.start(() => {});
+  k.setze('log/a', { t: '1' }); k.setze('log/c', { t: '2' }); k.loesche('log/alt'); k.loesche('log/c'); k.setze('log/d', { t: '3' }); await kurz(); await k.sync();
+  assert.deepEqual([Object.keys(sv.docs), k.offen(), n(k)], [[], 2, 2]);
+  await k.einwilligen(); await kurz(); assert.deepEqual([k.offen(), Object.keys(sv.docs).sort()], [0, ['log/a', 'log/d']]);
+});
+test('Ein Abgleich, der beim Ja schon lief, nimmt es nicht zurück', async () => {
+  const sp = geraet(), sv = server(); sv.ohneJa = true; const k = fenster(sp, sv); await k.start(() => {});
+  let los; sv.halt = new Promise(r => { los = r; }); const alt = k.sync(); await kurz(5);
+  const ja = k.einwilligen(); await kurz(5); sv.halt = null; los(); await Promise.all([alt, ja]); await kurz();
+  assert.equal(k.ich().einwilligung, true);
+});
+test('Die Sicherung enthält auch, was ohne Einwilligung auf dem Gerät wartet', async () => {
+  const sp = geraet(), sv = server(); sv.docs = { 'log/x': { t: '0' }, 'meta/m': { a: 1, b: 2 } }; const k = fenster(sp, sv); await k.start(() => {});
+  sv.ohneJa = true; k.setze('log/a', { t: '1' }); k.ergaenze('meta/m', { a: null, c: 3 }); await kurz();
+  assert.deepEqual(JSON.parse(JSON.stringify((await k.sicherung()).docs)), { 'log/x': { t: '0' }, 'meta/m': { b: 2, c: 3 }, 'log/a': { t: '1' } });
+  assert.equal(k.offen(), 2, 'die Sicherung sendet nichts');
 });

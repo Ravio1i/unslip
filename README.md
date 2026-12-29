@@ -47,8 +47,8 @@ For walks only the end time counts (Android suspends the page while the phone is
 
 - Work happens on branches and reaches `main` through a squash-merged pull request. The title is a Conventional Commit in English and determines the version: `feat:` raises the middle number, `fix:` the last one, the others none.
 - Release: Actions > `release` > Run workflow. With `dry_run` it only shows the next version. Without it, the new version goes straight to prod.
-- By hand: Actions > `deploy`, choose environment and version. This is also how to roll back prod to an older version. The database is not rolled back, so only ever add to tables. Versions before the Symptide button do not know its tables: entries waiting there stay until the next update, and "delete all my data" does not remove the connection. Once people have connected, do not roll back prod past that version, or delete `SYMPTIDE_SECRET` and empty `symptide_verbindung`, `symptide_start` and `symptide_wartet` before updating again.
-- The running version is shown at `/version.json`. In an emergency from your own machine: `npm run deploy`.
+- By hand: Actions > `deploy`, choose environment and version. This is also how to roll back prod to an older version. The database is not rolled back, so only ever add to tables. Versions before the Symptide button do not know its tables: entries waiting there stay until the next update, and "delete all my data" does not remove the connection. Once people have connected, do not roll back prod past that version, or delete `SYMPTIDE_SECRET` and empty `symptide_verbindung`, `symptide_start` and `symptide_wartet` before updating again. Versions before the consent step store entries without asking and have no legal pages, so only roll back that far for as long as it takes to fix the problem.
+- The running version is shown at `/version.json`. In an emergency from your own machine: `IMPRESSUM="$(cat <file>)" npm run deploy -- prod`. The file has the same four lines as the secret `IMPRESSUM` and must stay outside the repository. The script fills a temporary copy, so the address never ends up in the working tree.
 
 ### Sign-in secrets
 
@@ -73,7 +73,7 @@ openssl rand -base64 48 | npx wrangler secret put SYMPTIDE_SECRET --env dev
 Already done, listed here in case it has to be set up again:
 
 1. Databases, the Workers `dev` and `app` and a separate "Test" login for dev
-2. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write. Workers Editor cannot create a new Worker, that takes `npx wrangler deploy --env dev` by hand
+2. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write. Workers Editor cannot create a new Worker, that takes `npm run deploy -- dev` (or `prod`) by hand, see above
 3. Repository secret `IMPRESSUM` with four lines: name, street with number, postal code with city, email address. Without it no deploy runs
 4. Settings > General > Pull Requests: "Pull request title" as the default for squash merges
 

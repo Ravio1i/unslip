@@ -14,7 +14,7 @@ Vor dem ersten Eintrag fragt die App nach der Einwilligung und nach dem Alter ab
 
 - Gespeichert werden Zeitpunkt und Fassung des Textes. Ändert sich der Zweck, steigt die Fassung und die App fragt neu.
 - Wer die App schon nutzt, bekommt nach dem Update keine Erinnerungen, bis das Ja da ist.
-- Lesen, Herunterladen und Löschen gehen immer. Was ein Gerät noch nicht gesendet hat, wartet dort bis zum Ja. An Symptide geht ohne Ja nur noch, dass ein Eintrag gelöscht ist.
+- Herunterladen und Löschen gehen immer, die Sicherung enthält auch, was auf dem Gerät noch wartet. Die Seiten der App, auch der Verlauf, öffnen sich erst mit dem Ja, damit es keine halb gesperrte App gibt. Was ein Gerät noch nicht gesendet hat, wartet dort bis zum Ja. An Symptide geht ohne Ja nur noch, dass ein Eintrag gelöscht ist.
 - Mit den Daten verschwindet auch der Nachweis der Einwilligung. Ob er länger bleiben muss, ist offen.
 - Die Datenbank lässt sich bis zu 30 Tage zurückdrehen ([Time Travel](https://developers.cloudflare.com/d1/reference/time-travel/)). Nach einem Zurückdrehen müssen gelöschte Konten erneut gelöscht werden.
 - Name und Anschrift stehen nicht im öffentlichen Repository. Der Deploy setzt sie aus dem Secret `IMPRESSUM` ein und bricht ab, wenn es fehlt.

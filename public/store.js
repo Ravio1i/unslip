@@ -23,7 +23,8 @@ window.Konto = (() => {
   // Nur die genannten Felder ändern, null löscht. Genauso rechnet json_patch auf dem Server
   const istO = x => !!x && typeof x === 'object' && !Array.isArray(x);
   const mische = (a, b) => { if (!istO(b)) return b; const o = istO(a) ? { ...a } : {}; for (const k in b) if (b[k] === null) delete o[k]; else o[k] = mische(o[k], b[k]); return o; };
-  const setze = w => { if (w.teil) docs = { ...docs, [w.path]: mische(docs[w.path], w.teil) }; else if (w.data) docs = { ...docs, [w.path]: w.data }; else { docs = { ...docs }; delete docs[w.path]; } };
+  const mit = (d, w) => { const o = { ...d }; if (w.teil) o[w.path] = mische(o[w.path], w.teil); else if (w.data) o[w.path] = w.data; else delete o[w.path]; return o; };
+  const setze = w => { docs = mit(docs, w); };
   const wartet = () => [...schluessel().map(k => ({ k, ...lies(k, {}) })), ...nurHier].filter(w => w.path && (!w.ich || !ich || w.ich === ich.id));
   // Die alte gemeinsame Liste einmal in einzelne Schlüssel umziehen
   const alt = lies(ALT, []); if (alt.every((w, i) => merke(W + '0-' + String(i).padStart(5, '0'), { ...w, ich: ich?.id }))) weg(ALT);
@@ -31,15 +32,19 @@ window.Konto = (() => {
 
   const melde = () => { merke(KOPIE, docs); hoerer.forEach(f => f()); };
   async function abgleich() {
-    for (let w; (w = wartet()[0]);) {
+    const entferne = w => { if (w.k) weg(w.k); else nurHier = nurHier.filter(n => n !== w); };
+    let ohneJa = false;
+    for (let w; (w = wartet().find(n => !ohneJa || !(n.data || n.teil)));) {
       const { k, ich: _, ...x } = w;
       try { await (w.data || w.teil ? ruf('PUT', '/doc', x) : ruf('DELETE', '/doc', x)); }
       catch (e) {
-        // Ohne Einwilligung wartet alles hier. /all sagt der App gleich, dass sie fragen muss
-        if (e.message === 'einwilligung') break;
+        // Ohne Einwilligung warten Einträge hier, nur Löschungen gehen noch hinaus. /all sagt der App gleich, dass sie fragen muss
+        if (e.message === 'einwilligung' && (w.data || w.teil)) { ohneJa = true; continue; }
         if (e.status !== 400) throw e; // ungültiges würde sonst alles Weitere aufhalten
       }
-      if (k) weg(k); else nurHier = nurHier.filter(n => n !== w);
+      // Was vor einer Löschung zum selben Eintrag liegen blieb, würde ihn nach dem Ja sonst zurückholen
+      if (ohneJa) for (const n of wartet()) { if (k ? n.k === k : n === w) break; if (n.path === w.path) entferne(n); }
+      entferne(w);
     }
     const neu = await ruf('GET', '/all');
     ich = neu.ich; merke(ICH, ich); weg(ZU); docs = neu.docs; wartet().forEach(setze); frisch = true; melde();
@@ -125,12 +130,14 @@ window.Konto = (() => {
     },
     // Empfehlungen zu ausgezählten Zeilen als { tipps: [{ zu, text }] }
     empfiehl: zeilen => ruf('POST', '/empfehlungen', { zeilen }, 30000),
-    async einwilligen() { await ruf('POST', '/einwilligung', { gesundheit: true, alter: true, fassung: FASSUNG }); ich = { ...ich, einwilligung: true }; merke(ICH, ich); sync(); },
+    // Ein Abgleich, der schon lief, weiß noch nichts vom Ja und würde es wieder überschreiben. Darum erst sein Ende abwarten
+    async einwilligen() { await ruf('POST', '/einwilligung', { gesundheit: true, alter: true, fassung: FASSUNG }); await laeuft?.catch(() => {}); ich = { ...ich, einwilligung: true }; merke(ICH, ich); sync(); },
     andereAbmelden: () => ruf('POST', '/abmelden/andere', {}),
     neuerCode: async () => (await ruf('POST', '/code/neu', {})).code,
     // Beide liefern true, wenn Symptide nichts vom Trennen weiß
     allesLoeschen: () => loesche('/loeschen'), kontoLoeschen: () => loesche('/konto/loeschen'),
-    sicherung: async () => ({ person: ich.id, datum: new Date().toISOString(), docs: (await ruf('GET', '/all?alles', null, 60000)).docs }),
+    // Mit dem, was noch auf dem Gerät wartet: Ohne Einwilligung kommt es sonst nirgends an
+    sicherung: async () => ({ person: ich.id, datum: new Date().toISOString(), docs: wartet().reduce(mit, (await ruf('GET', '/all?alles', null, 60000)).docs) }),
     // In Teilen senden, damit auch eine große Sicherung durchgeht
     async laden(o) {
       if (o.person && o.person !== ich.id) throw new Error('person');

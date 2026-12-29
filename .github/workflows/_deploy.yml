@@ -81,7 +81,10 @@ jobs:
       - name: Impressum und Datenschutz ausfüllen
         env:
           IMPRESSUM: ${{ secrets.IMPRESSUM }}
-        run: node deploy/rechtliches.mjs public
+        run: |
+          # Zurück auf eine Version von vor diesen Seiten: Dort gibt es nichts auszufüllen
+          if [ ! -e deploy/rechtliches.mjs ] && [ ! -e public/impressum ] && [ ! -e public/datenschutz ]; then echo "$TAG hat noch keine Rechtsseiten"; exit 0; fi
+          node deploy/rechtliches.mjs public
 
       - name: Worker deployen
         env:
