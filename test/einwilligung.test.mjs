@@ -49,7 +49,7 @@ test('Ohne Einwilligung schweigen auch die Erinnerungen, und an Symptide geht nu
   leg('DELETE FROM einwilligungen'); leg("INSERT INTO symptide_wartet VALUES('A','log/eins','v',0,0)"); post.length = 0;
   await takt(); assert.equal(post.length, 0); assert.equal(sql('SELECT * FROM meldungen').length, 0); assert.equal(sql('SELECT * FROM symptide_wartet').length, 1);
   await ruf('DELETE /doc', eintrag, a); assert.deepEqual(post.map(p => JSON.parse(p.body)), [{ id: 'eins', data: null }]);
-  await ruf('POST /einwilligung', JA, a); post.length = 0; await takt(); assert.ok(post.some(p => p.u.includes('fcm.googleapis.com')), 'mit Einwilligung meldet dieselbe Uhr');
+  await ruf('POST /einwilligung', JA, a); post.length = 0; await takt(); assert.ok(post.some(p => p.u === 'https://fcm.googleapis.com/x'), 'mit Einwilligung meldet dieselbe Uhr');
 }));
 test('Alle Daten löschen ist auch ein Widerruf, das Konto bleibt', async () => {
   const { sql, ruf, a } = await aufbau();
