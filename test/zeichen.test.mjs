@@ -60,3 +60,13 @@ test('Die vier Schriftgrößen stehen in rem, Zahlen sind gleich breit', () => {
   assert.match(html, /--f1:1\.75rem;--f2:1\.25rem;--f3:1rem;--f4:\.875rem/);
   assert.match(html, /body\{[^}]*font-variant-numeric:tabular-nums/);
 });
+
+test('Aus der Adresse wird nur eine eigene Seite aufgerufen, nie eine geerbte Methode', () => {
+  assert.match(app, /const kennt=n=>Object\.hasOwn\(V,n\);/);
+  assert.equal(app.match(/\(kennt\(cur\)\?V\[cur\]:V\.heute\)\(\)/g).length, 2);
+  assert.doesNotMatch(app, /V\[cur\]\(\)/);
+  assert.doesNotMatch(app, /if\(!?V\[n\]/);
+  const kennt = n => Object.hasOwn({ heute() {} }, n);
+  assert.equal(kennt('heute'), true);
+  for (const n of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) assert.equal(kennt(n), false, n);
+});
