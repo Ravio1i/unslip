@@ -9,7 +9,7 @@ For walks only the end time counts (Android suspends the page while the phone is
 - `public/` app (no build step), `src/` server
 - `public/gym.js` gym mode: machines, exercises per phase, sources. `npm test` checks that nothing appears before its phase
 - Text styles are at the top of `public/index.html` (`--f1` to `--f4`, weights 400 and 600). Do not add further sizes. Hints `.phin`, warnings `.phin.warn`, suggestions and questions `.auf`, explanations via `klapp()` in app.js, switches `.schalt` with `role="switch"`
-- Profile (`#mehr`): overview of cards `.grp` with rows `pzeile()`, subpages `erinnern`, `musik`, `symptide`, `konto`, `privat` (list `PROF` in app.js)
+- Profile (`#mehr`): overview of cards `.grp` with rows `pzeile()`, subpages `erinnern`, `musik`, `symptide`, `konto`, `mail`, `privat` (list `PROF` in app.js)
 - `public/gut.js` "Tut mir gut" (does me good): marked exercises (`meta/gut`) are added to suitable sessions, restrictions take precedence
 - `public/ort.js` office, on the go, sitting only, in bed: which exercises work there and how long the choice applies
 - Preview on "Heute" (Today): `schau()` in app.js shows the suggested session as a swipeable strip with still images from `fig/`
@@ -73,8 +73,6 @@ Already done, listed here in case it has to be set up again:
 1. Databases, the Workers `dev` and `app` and a separate "Test" login for dev
 2. Repository secret `CLOUDFLARE_API_TOKEN`, for this Cloudflare account only, with the permissions Workers Editor and D1 Write. Workers Editor cannot create a new Worker, that takes `npx wrangler deploy --env dev` by hand
 3. Settings > General > Pull Requests: "Pull request title" as the default for squash merges
-
-Still open ([issue #8](https://github.com/trashures/unslip/issues/8)): in the Cloudflare dashboard, disconnect the repository of the Worker `app` under Settings > Builds. The connection would put `main` straight on prod. It points to the deleted former repository, so it does not run.
 
 ## Contributing
 
