@@ -42,14 +42,15 @@ const tabellen = db => db.batch([
 
 const keks = req => (req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-s=([\w-]+)/)?.[1];
 const setzeKeks = (v, s) => ({ 'set-cookie': `__Host-s=${v}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${s}` });
-// Legt eine Sitzung an und liefert ihren Keks
+// Legt eine Sitzung an und liefert ihren Keks. Wer gerade gelöscht wird, bekommt keine mehr
 async function sitzung(db, ich) {
   const s = zufall(32);
-  await db.batch([
-    db.prepare('INSERT INTO sitzungen VALUES(?,?,?)').bind(await hash(s), ich, Date.now() + SITZUNG),
+  const [neu] = await db.batch([
+    db.prepare('INSERT INTO sitzungen SELECT ?1,id,?3 FROM personen WHERE id=?2').bind(await hash(s), ich, Date.now() + SITZUNG),
     db.prepare('DELETE FROM sitzungen WHERE bis<?').bind(Date.now()),
     db.prepare('DELETE FROM frage WHERE bis<?').bind(Date.now()),
   ]);
+  if (!neu.meta.changes) throw new Fehler(401, 'anmelden');
   return setzeKeks(s, SITZUNG / 1000);
 }
 const neueSitzung = async (db, ich) => json({ in: true, ich }, 200, await sitzung(db, ich));
