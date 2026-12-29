@@ -23,7 +23,8 @@ test('Die Liste aller Einheiten bleibt, eine Seite tiefer', () => {
 });
 
 test('Von dort führt Zurück wieder zur Liste, und der Bereich bleibt in der Leiste markiert', () => {
-  assert.match(js, /S\.av=cur=='alle'\?'alle':'uebungen'/);
+  // Von einer Einheit zur nächsten (Vorschlag "Ruhig") bleibt das Ziel von "Zurück", wie es war
+  assert.match(js, /S\.av=cur=='auswahl'\?S\.av\|\|'uebungen':cur=='alle'\?'alle':'uebungen'/);
   assert.match(js, /data-go="\$\{z\.r\?'auswahl':'alle'\}">Zurück/);
   assert.match(js, /const m=\{alle:'uebungen',zeit:'uebungen'/);
 });
@@ -32,7 +33,9 @@ test('Von dort führt Zurück wieder zur Liste, und der Bereich bleibt in der Le
 test('Die Seite überschreibt die Wahl von "Nach Zeit" nicht und startet trotzdem die Phase von heute', () => {
   assert.doesNotMatch(seite('uebungen'), /S\.zt=/);
   assert.match(seite('uebungen'), /dFrei\(\{p:phase\(\)\.p\}\)/);
-  assert.match(js, /'zlos'in D\)\{const b=dFrei\(cur=='uebungen'\?\{p:phase\(\)\.p\}:null\)/);
+  // Der Knopf sagt selbst, dass er die Einheit dieser Seite startet: Die Seite erscheint auch als Ersatz unter anderer Adresse
+  assert.match(seite('uebungen'), /data-zlos="hier"/);
+  assert.match(js, /'zlos'in D\)\{const b=dFrei\(D\.zlos\?\{p:phase\(\)\.p\}:null\)/);
 });
 
 test('Jede Zeile unter "Mehr" ist ein Weg, auch "Mein Katalog", und die offene Liste bleibt beim Ziehen offen', () => {

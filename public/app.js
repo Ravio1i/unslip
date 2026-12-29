@@ -334,7 +334,7 @@ heute(){if(!S.neu&&S.alt){S.alt=null;S.q={}}const p=due(),l=last();let h=fragt()
  return instBox()+kopfZeile()+phBand()+(l&&!S.neu?h.replace('<!--nerv-->',nervBox()):(nichtUeben()?nervBox():'')+h+(nichtUeben()?'':bewegBox()))+(nichtUeben()?bewegBox():'')+deinTag()+'<button class="ruhig" data-go="akut">Gerade schlimm?</button>'},
 uebungen(){if(ortJetzt())return ortListe();const b=dFrei({p:phase().p}),li=x=>`<button class="li" data-ex="${x}">${img(x)}<span>${X[x].n}<small>${planA(x)}</small></span></button>`;
  // Drei Wege statt einer langen Liste: Oben steht die Einheit, die zur Dauer passt. Alles andere liegt eine Seite tiefer
- return`<div class="oben"><h1>Einheiten</h1><span class="okn"><button class="hilfe profil" data-bau="" aria-label="Eigene Einheit erstellen">${sym('M12 5v14M5 12h14')}</button>${profil()}</span></div>${dRegler()}${dHin(b)}<div data-dt="v">${tagHin(b.ids)||zuFrueh(b.n)}${klapp(zahlU(b.ids.length)+' ansehen',b.ids.map(li).join(''))}</div>${nichtUeben()||!b.ids.length?'':`<button class="go" data-dt="s" data-zlos style="margin-top:10px">Starten, ${mn(b.sek)}</button>`}${eigene().length?`<h2>Deine Einheiten</h2>${eigene().map(eLi).join('')}`:''}
+ return`<div class="oben"><h1>Einheiten</h1><span class="okn"><button class="hilfe profil" data-bau="" aria-label="Eigene Einheit erstellen">${sym('M12 5v14M5 12h14')}</button>${profil()}</span></div>${dRegler()}${dHin(b)}<div data-dt="v">${tagHin(b.ids)||zuFrueh(b.n)}${klapp(zahlU(b.ids.length)+' ansehen',b.ids.map(li).join(''))}</div>${nichtUeben()||!b.ids.length?'':`<button class="go" data-dt="s" data-zlos="hier" style="margin-top:10px">Starten, ${mn(b.sek)}</button>`}${eigene().length?`<h2>Deine Einheiten</h2>${eigene().map(eLi).join('')}`:''}
  <h2>Mehr</h2><div class="grp phn">${wegZ('data-go="alle"','Alle Einheiten')}${wegZ('data-go="gym"','Gym')}${db.ich().betreiber?wegZ('data-r="katalog"','Mein Katalog'):''}${wegZ('data-go="erkunden"','Testen, welche Richtung guttut')}</div>`},
 alle(){return`<button data-go="uebungen">Zurück</button><h1 style="margin-top:16px">Alle Einheiten</h1><button class="li" data-zeit>${img('gehen')}<span>Nach Zeit<small>Phase und Dauer wählen</small></span></button>${phListe()}
  <h2>Außerdem</h2><div class="grp phn">${wegZ('data-r="gut"',R.gut.n)}</div>`},
@@ -657,7 +657,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if(b.id=='pt'){if(ortJetzt())S.tonOrt=!S.tonOrt;else S.ton=!S.ton;if(!tonAn())try{speechSynthesis.cancel()}catch(_){}ton();musik()}
  else if('mauf'in D){if(run){run=false;ppZeig();musik()}$('pmu').hidden=true;window.open(Musik.link(),'_blank','noopener')}
  else if(b.id=='pl2')abbrechen();
- else if(D.go=='abend'){S.neu=false;S.r='abend';S.av=cur;go('auswahl')}else if(D.go){S.neu=false;if(D.go=='phase')S.phVon=cur=='mehr'?'mehr':'heute';if(D.go=='mehr'&&!PROF.includes(cur))S.pvon=cur;if(D.go=='nacht'&&S.na.id){S.na={pos:[]};S.txt.na=''}go(D.go);if(D.go=='rueck'){S.rs='';S.fi=null;holeTipps()}}else if('zeit'in D){S.zt=D.zeit?{r:D.zeit}:{p:phase().p};go('zeit')}else if(D.zp){S.zt={p:D.zp};show()}else if('zlos'in D){const b=dFrei(cur=='uebungen'?{p:phase().p}:null);nichtUeben()||!b.ids.length?show():dStart(b.r,b)}
+ else if(D.go=='abend'){S.neu=false;S.r='abend';S.av=cur;go('auswahl')}else if(D.go){S.neu=false;if(D.go=='phase')S.phVon=cur=='mehr'?'mehr':'heute';if(D.go=='mehr'&&!PROF.includes(cur))S.pvon=cur;if(D.go=='nacht'&&S.na.id){S.na={pos:[]};S.txt.na=''}go(D.go);if(D.go=='rueck'){S.rs='';S.fi=null;holeTipps()}}else if('zeit'in D){S.zt=D.zeit?{r:D.zeit}:{p:phase().p};go('zeit')}else if(D.zp){S.zt={p:D.zp};show()}else if('zlos'in D){const b=dFrei(D.zlos?{p:phase().p}:null);nichtUeben()||!b.ids.length?show():dStart(b.r,b)}
  else if(D.play&&'wie'in D){const l=last(),bb=dHeute(D.play);
   // Kam inzwischen ein anderer Eintrag oder eine Warnung an (Abgleich, während eine Notiz offen war), zeigt „Heute“ erst den neuen Stand
   if(!l||Heute.marke(l,lvl(l),RE[reach(l)??0])!=D.wie||nichtUeben()){show();return say('Dein letzter Eintrag hat sich geändert. Schau kurz drauf.')}
@@ -693,7 +693,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  else if('aend'in D){const l=last();if(!l)return show();const lv=lvl(l),st=Koerper.lies(l);S.neu=true;S.alt={q:l.q||[l.id],t:l.t};S.q={lv,bm:lv,reach:lv=='keine'?'':RE[reach(l)??0],...(st.length?{st}:{})};go('heute')}
  else if('nab'in D){S.neu=false;S.alt=null;S.q={};go('heute')}
  else if('balle'in D){const f=entw();f.st=f.st.map(s=>s.a?s:{...s,lv:f.bm});f.lv=f.bm;show()}
- else if(D.r){S.r=D.r;S.av=cur=='alle'?'alle':'uebungen';go('auswahl')}else if(D.ex){S.ex=D.ex;S.von=cur;go('uebung')}
+ else if(D.r){S.r=D.r;S.av=cur=='auswahl'?S.av||'uebungen':cur=='alle'?'alle':'uebungen';go('auswahl')}else if(D.ex){S.ex=D.ex;S.von=cur;go('uebung')}
  else if(D.st){const[k,d]=D.st.split(','),e=X[S.ex];vonHand(S.ex,k,Math.max(e.raus?300:k=='zeit'?15:1,Math.min(e.raus?2400:k=='zeit'?600:k=='mal'?20:60,e[k]+ +d)),k!='ab'&&+d>0);const y=scrollY;show();scrollTo(0,y)}
  else if('mv'in D){b.disabled=true;await put('log/'+nid(),{kind:'move',t},'Gezählt.');b.disabled=false}
  else if(D.mvx){db.loesche('log/'+D.mvx);say('Rückgängig gemacht.')}
