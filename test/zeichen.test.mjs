@@ -89,3 +89,25 @@ test('Player: Leertaste hält an, Pfeile wechseln die Übung, Escape fragt nach 
   assert.match(app, /if\(\$\('pl'\)\.hidden\|\|e\.defaultPrevented\)return;const k=Heute\.taste\(e,/);
   assert.match(app, /if\(!b\|\|b\.disabled\|\|b\.hidden\)return;e\.preventDefault\(\);b\.click\(\)/);
 });
+
+test('Profil aus jedem Bereich, Zurück führt dorthin, die Version steht im Profil (Issue 34)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const H = globalThis.Heute;
+  // Der Knopf steht im Kopf von Heute, Einheiten, Verlauf und Wissen
+  assert.match(app, /data-bau="" aria-label="Eigene Einheit erstellen">[^\n]*<\/button>\$\{profil\(\)\}<\/span><\/div>/);
+  assert.match(app, /<div class="oben"><h1>Verlauf<\/h1>\$\{profil\(\)\}<\/div>/);
+  assert.match(app, /<div class="oben"><h1>Gut zu wissen<\/h1>\$\{profil\(\)\}<\/div>/);
+  assert.match(app, /if\(D\.go=='mehr'&&!PROF\.includes\(cur\)\)S\.pvon=cur;/);
+  for (const b of ['heute', 'uebungen', 'verlauf', 'wissen']) assert.equal(H.profilZurueck(b), b);
+  for (const b of [undefined, '', 'konto', 'constructor', 'mehr']) assert.equal(H.profilZurueck(b), 'heute');
+  // Auf Heute führt ein leiser Link zu „Gerade schlimm“
+  assert.match(app, /deinTag\(\)\+'<button class="ruhig" data-go="akut">Gerade schlimm\?<\/button>'/);
+  // Version: die erste gelesene ist der Stand, eine spätere andere ist neu, Unsinn zählt nicht
+  assert.deepEqual(H.versStand('', '0.7.0'), { vers: '0.7.0', neu: '' });
+  assert.deepEqual(H.versStand('0.7.0', '0.7.0'), { vers: '0.7.0', neu: '' });
+  assert.deepEqual(H.versStand('0.7.0', '0.8.0'), { vers: '0.7.0', neu: '0.8.0' });
+  for (const x of [null, undefined, 7, '', '<b>x</b>', 'a'.repeat(41)]) assert.deepEqual(H.versStand('0.7.0', x), { vers: '0.7.0', neu: '' });
+  assert.deepEqual(H.versStand('', null), { vers: '', neu: '' });
+  assert.match(app, /else if\('neuladen'in D\)location\.reload\(\);/);
+});
