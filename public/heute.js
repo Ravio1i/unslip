@@ -30,6 +30,11 @@ globalThis.Heute = (() => {
     const v = typeof gelesen == 'string' && /^[\w.+-]{1,40}$/.test(gelesen) ? gelesen : '';
     return !v ? { vers, neu: '' } : !vers ? { vers: v, neu: '' } : { vers, neu: v == vers ? '' : v };
   };
+  // „Verwerfen“ mit Rückgängig (Issue 34): Der gemerkte Stand der Einheit bleibt so lange im Speicher der Seite, wie die
+  // Meldung steht. Zurückgeholt liegt die Einheit wieder als unterbrochen auf „Heute“. Ein Test hat keinen Stand und kein Zurück
+  const HOLBAR = 10e3;
+  const verworfen = (roh, jetzt) => typeof roh == 'string' && roh ? { roh, t: jetzt } : null;
+  const holbar = (v, jetzt) => !!v && jetzt - v.t >= 0 && jetzt - v.t < HOLBAR;
   // Tasten im Player (Issue 34). Gibt den Knopf zurück, den die Taste drückt: pp Pause und Weiter, pw und pv nächste und
   // vorige Übung, px „Einheit beenden?“. Ist die Frage offen, gilt nur Escape, und es macht weiter. Die Leertaste auf einem
   // Knopf gehört dem Knopf, gehaltene Tasten und Kürzel des Browsers zählen nicht
@@ -38,5 +43,5 @@ globalThis.Heute = (() => {
     if (frage) return e.key == 'Escape' ? 'weiter' : null;
     return e.key == ' ' ? (aufKnopf ? null : 'pp') : { ArrowRight: 'pw', ArrowLeft: 'pv', Escape: 'px' }[e.key] || null;
   };
-  return { FRISCH, sanft, wieEben, kopie, fehlt, direkt, marke, titel, taste, profilZurueck, versStand };
+  return { FRISCH, sanft, wieEben, kopie, fehlt, direkt, marke, titel, taste, profilZurueck, versStand, verworfen, holbar };
 })();
