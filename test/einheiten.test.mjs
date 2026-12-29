@@ -27,3 +27,17 @@ test('Von dort führt Zurück wieder zur Liste, und der Bereich bleibt in der Le
   assert.match(js, /data-go="\$\{z\.r\?'auswahl':'alle'\}">Zurück/);
   assert.match(js, /const m=\{alle:'uebungen',zeit:'uebungen'/);
 });
+
+// Der Start auf "Einheiten" hat seine eigene Wahl: Was unter "Dauer wählen" oder "Nach Zeit" gewählt wurde, bleibt
+test('Die Seite überschreibt die Wahl von "Nach Zeit" nicht und startet trotzdem die Phase von heute', () => {
+  assert.doesNotMatch(seite('uebungen'), /S\.zt=/);
+  assert.match(seite('uebungen'), /dFrei\(\{p:phase\(\)\.p\}\)/);
+  assert.match(js, /'zlos'in D\)\{const b=dFrei\(cur=='uebungen'\?\{p:phase\(\)\.p\}:null\)/);
+});
+
+test('Jede Zeile unter "Mehr" ist ein Weg, auch "Mein Katalog", und die offene Liste bleibt beim Ziehen offen', () => {
+  const mehr = seite('uebungen').split('<h2>Mehr</h2>')[1];
+  assert.doesNotMatch(mehr, /[^Z]zeile\(/);
+  assert.equal(mehr.match(/wegZ\(/g).length, 4);
+  assert.match(js, /auf=o\.querySelector\('details\[open\]'\)/);
+});
