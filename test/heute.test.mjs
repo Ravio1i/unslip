@@ -78,7 +78,8 @@ test('Der Tipp auf „Wie um …“ prüft neu, speichert und startet erst dann'
   assert.ok(h.indexOf('nichtUeben()') < h.indexOf('await put('));
   assert.match(h, /if\(!Heute\.wieEben\(\{alter:now\(\)-T\(l\),lv:lvl\(l\),weit:l\.erbt\?null:reach\(l\)/, 'gilt die Bedingung nicht mehr, läuft der gewohnte Weg mit Frage');
   assert.match(h, /return dStart\(D\.play,bb\)/);
-  assert.match(h, /if\(!await put\('log\/'\+nid\(\),Heute\.kopie\(l,lvl\(l\),RE\[reach\(l\)\?\?0\],t\),'Gespeichert\.',1\)\)\{b\.disabled=false;return\}dLos\(D\.play,bb\)/);
+  assert.match(h, /if\(!await put\('log\/'\+nid\(\),Heute\.kopie\(l,lvl\(l\),RE\[reach\(l\)\?\?0\],t\),'Gespeichert\.',1\)\)\{b\.disabled=false;return\}/);
+  assert.match(h, /if\(nichtUeben\(\)\)return show\(\);dLos\(D\.play,bb\)\}/, 'auch nach dem Speichern: mit Warnung startet nichts');
 });
 
 test('Ohne Eintrag: nur „Wie stark“, der Körper erst danach', () => {

@@ -626,7 +626,9 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
   if(!l||Heute.marke(l,lvl(l),RE[reach(l)??0])!=D.wie||nichtUeben()){show();return say('Dein letzter Eintrag hat sich geändert. Schau kurz drauf.')}
   if(!Heute.wieEben({alter:now()-T(l),lv:lvl(l),weit:l.erbt?null:reach(l),stellen:Koerper.lies(l),ids:bb.ids,sanfte:SANFT}))return dStart(D.play,bb);
   // Der ausdrückliche Tipp speichert einen neuen Eintrag mit denselben Werten, dann startet die Einheit ohne weitere Frage
-  b.disabled=true;if(!await put('log/'+nid(),Heute.kopie(l,lvl(l),RE[reach(l)??0],t),'Gespeichert.',1)){b.disabled=false;return}dLos(D.play,bb)}
+  b.disabled=true;if(!await put('log/'+nid(),Heute.kopie(l,lvl(l),RE[reach(l)??0],t),'Gespeichert.',1)){b.disabled=false;return}
+  // Kam die Warnung während des Speicherns, zeigt „Heute“ sie statt der Einheit
+  if(nichtUeben())return show();dLos(D.play,bb)}
  else if(D.play&&'dauer'in D)dStart(D.play,dHeute(D.play));else if(D.play){const ids='nur'in D?rX(D.play):'ganz'in D?R[D.play].x:rU(D.play);const u=ids.length?ids:['gehen'],los=()=>play(D.play,u);cur=='akut'?los():frag(u,los)}
  else if('oplay'in D){const o=ortJetzt();if(o&&D.oplay=='dauer'){const b=dOrt();b.ids.length?dStart(o,b):show()}else if(o){const u=D.oplay=='ganz'?Ort.ORTE[o].x:D.oplay=='ruhig'?Ort.ORTE[o].ruhig.filter(x=>!pausen()[x]):ortPlan().jetzt;D.oplay=='ruhig'?play(o,u):u.length&&frag(u,()=>play(o,u))}else show()}
  else if(D.eauf){S.e=D.eauf;go('einheit')}
