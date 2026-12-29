@@ -35,6 +35,15 @@ globalThis.Heute = (() => {
   const HOLBAR = 10e3;
   const verworfen = (roh, jetzt) => typeof roh == 'string' && roh ? { roh, t: jetzt } : null;
   const holbar = (v, jetzt) => !!v && jetzt - v.t >= 0 && jetzt - v.t < HOLBAR;
+  // Adressen, die ein Neuladen überstehen (Issue 34): #uebung/<id>, #auswahl/<einheit>, #einheit/<eigene Einheit>.
+  // ORT_TEIL sagt, welches Feld des Zustands zur Seite gehört. Alles andere ist nur der Name der Seite
+  const ORT_TEIL = { uebung: 'ex', gymex: 'ex', auswahl: 'r', einheit: 'e' }, KENNUNG = /^[A-Za-z0-9_-]{1,40}$/;
+  const ort = hash => { const m = /^#?([a-z]+)(?:\/([A-Za-z0-9_-]{1,40}))?$/.exec(typeof hash == 'string' ? hash : ''); return m ? { n: m[1], id: m[2] || '' } : { n: '', id: '' }; };
+  const adresse = (n, zustand) => { const k = Object.hasOwn(ORT_TEIL, n) ? ORT_TEIL[n] : '', id = k && zustand ? zustand[k] : ''; return typeof id == 'string' && KENNUNG.test(id) ? n + '/' + id : n; };
+  // Der Weg durch die App als Liste von Adressen: Zurück im Browser nimmt den letzten Schritt weg, alles andere hängt einen an.
+  // Führt ein Knopf dorthin, wo man gerade herkam, geht er im Verlauf zurück, statt einen Kreis zu bauen
+  const schritt = (weg, a, ersetzt) => { const w = weg.slice(-30); if (w.at(-1) === a) return w; if (ersetzt && w.length) return [...w.slice(0, -1), a]; return w.length > 1 && w.at(-2) === a ? w.slice(0, -1) : [...w, a]; };
+  const gehtZurueck = (weg, a) => weg.length > 1 && weg.at(-2) === a;
   // Tasten im Player (Issue 34). Gibt den Knopf zurück, den die Taste drückt: pp Pause und Weiter, pw und pv nächste und
   // vorige Übung, px „Einheit beenden?“. Ist die Frage offen, gilt nur Escape, und es macht weiter. Die Leertaste auf einem
   // Knopf gehört dem Knopf, gehaltene Tasten und Kürzel des Browsers zählen nicht
@@ -43,5 +52,5 @@ globalThis.Heute = (() => {
     if (frage) return e.key == 'Escape' ? 'weiter' : null;
     return e.key == ' ' ? (aufKnopf ? null : 'pp') : { ArrowRight: 'pw', ArrowLeft: 'pv', Escape: 'px' }[e.key] || null;
   };
-  return { FRISCH, sanft, wieEben, kopie, fehlt, direkt, marke, titel, taste, profilZurueck, versStand, verworfen, holbar };
+  return { FRISCH, sanft, wieEben, kopie, fehlt, direkt, marke, titel, taste, profilZurueck, versStand, verworfen, holbar, ORT_TEIL, ort, adresse, schritt, gehtZurueck };
 })();
