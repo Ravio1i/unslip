@@ -126,9 +126,10 @@ test('Wischen: senkrecht scrollt der Browser, der Rand bleibt der Zurück-Geste,
 });
 test('Nach einer Änderung stimmen „Gemischt“ und der Hinweis zur Zeit', () => {
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), quelle = app.match(/const umIds=.*\n/)[0];
-  const d = (b, u, m = 10) => new Function('Dauer', 'umJetzt', 'rdi', 'dMin', quelle.replace(/umJetzt=\(\)=>[^,]*,/, '') + 'return dUm')(Dauer, () => u, l => l.length * 60, () => m)(b);
+  const d = (b, u, m = 10) => new Function('Dauer', 'umJetzt', 'rdi', 'dMin', 'R', quelle.replace(/umJetzt=\(\)=>[^,]*,/, '') + 'return dUm')(Dauer, () => u, l => l.length * 60, () => m, { kurz: { x: ['a', 'b', 'x'] } })(b);
   const b = { ids: ['a', 'b', 'c'], dazu: ['b', 'c'], sek: 180, gemischt: true }, u = o => ({ weg: [], statt: {}, nein: [], ...o });
   assert.equal(d(b, null), b); assert.equal(d(b, u({ weg: ['c'] })).gemischt, false); assert.equal(d(b, u({ weg: ['a'] })).gemischt, true);
   assert.equal(d({ ...b, dazu: ['c'], gemischt: false }, u({ statt: { b: 'x' } })).gemischt, true, 'ein Ersatz zählt als dazugekommen');
+  assert.equal(d({ ...b, r: 'kurz', dazu: ['c'], gemischt: false }, u({ statt: { b: 'x' } })).gemischt, false, 'gehört er selbst zur Einheit, zählt er nicht als dazugekommen');
   assert.equal(d(b, u({ weg: ['c'] })).ueber, false); assert.equal(d(b, u({ weg: ['c'] }), 1).ueber, true);
 });

@@ -170,7 +170,7 @@ function dFrei(){const z=S.zt,n=z.r?Phase.RUNDE[z.r]||1:Phase.nr(z.p),nk=nurKat(
 // Vor dem Start einzelne Übungen herausnehmen oder tauschen, nur für dieses Mal. S.um = {k, weg, statt, nein} gilt für genau diese Übersicht,
 // dauer.js rechnet. Gespeichert wird nichts, eigene Einheiten bleiben, wie sie sind
 const umK=()=>[cur,{auswahl:S.r,einheit:S.e,zeit:S.zt&&(S.zt.r||S.zt.p)}[cur]??ortJetzt(),new Date().toDateString()].join(),umJetzt=()=>S.um&&S.um.k==umK()?S.um:null;
-const umIds=ids=>Dauer.geaendert(ids,umJetzt()),dUm=b=>{if(!umJetzt())return b;const ids=umIds(b.ids),sek=rdi(ids);return{...b,ids,sek,knapp:false,laenger:false,ueber:sek>dMin()*60,gemischt:rdi(ids.filter(x=>!b.ids.includes(x)||b.dazu.includes(x)))>sek/2}};
+const umIds=ids=>Dauer.geaendert(ids,umJetzt()),dUm=b=>{if(!umJetzt())return b;const ids=umIds(b.ids),sek=rdi(ids);return{...b,ids,sek,knapp:false,laenger:false,ueber:sek>dMin()*60,gemischt:rdi(ids.filter(x=>!(b.r&&R[b.r].x.includes(x))&&(!b.ids.includes(x)||b.dazu.includes(x))))>sek/2}};
 const umBasis=()=>cur=='zeit'?dFrei().ids:cur=='auswahl'?rU(S.r):cur=='einheit'?R[S.e].x:dOrt().ids;
 // Was als Ersatz in Frage kommt: nie eine spätere Phase, nichts Pausiertes, keine Sprünge. Zuerst nur, was laut ePruef gerade passt. Passt die alte
 // Übung selbst gerade weniger, darf es auch eine andere sein, für die derselbe Hinweis gilt, außer es ist stark oder eine Einheit tat nicht gut
