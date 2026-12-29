@@ -150,3 +150,22 @@ test('Adressen nennen Übung und Einheit, Zurück geht im Verlauf zurück', () =
 
 // Ein doppelt vergebener Name hielt die ganze App an, und kein Test merkte es: app.js muss sich wenigstens lesen lassen
 test('app.js lässt sich lesen', () => { assert.doesNotThrow(() => new Function(app)); });
+
+// Issue 34: Am großen Bildschirm war alles eine Handyspalte
+test('Ab 900 px zwei Spalten auf Heute und im Verlauf, am Handy bleibt alles, wie es war', () => {
+  const H = globalThis.Heute, M = H.SPALTE;
+  assert.equal(H.spalten(`<h1>a</h1>${M}<h2>b</h2>`), '<div class="sp"><h1>a</h1></div><div class="sp"><h2>b</h2></div>');
+  assert.equal(H.spalten('<h1>a</h1>'), '<h1>a</h1>', 'ohne Marke bleibt die Seite');
+  assert.equal(H.spalten(`<h1>a</h1>${M}`), '<h1>a</h1>', 'eine leere Hälfte teilt nicht');
+  assert.equal(H.spalten(`${M}<h1>a</h1>`), '<h1>a</h1>');
+  assert.equal(H.spalten(`a${M}b${M}c`), 'abc', 'zwei Marken teilen nicht, und keine bleibt stehen');
+  // Die Marke steht vor dem letzten Eintrag auf „Heute“ und vor dem Schmerzverlauf, show() teilt jede Seite daran
+  assert.ok(app.includes('${Heute.SPALTE}${jetztBox(l,z)}')); assert.ok(app.includes('${Heute.SPALTE}${schmerzVerlauf()}'));
+  assert.equal(app.split('Heute.SPALTE').length, 3);
+  assert.ok(app.includes("+Heute.spalten((kennt(cur)?V[cur]:V.heute)());fuss();"));
+  // Am Handy sind die Hälften unsichtbar, erst ab 900 px stehen sie nebeneinander
+  assert.match(html, /\.sp\{display:contents\}@media\(min-width:900px\)\{#app:has\(>\.sp\)\{max-width:1040px;display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\);/);
+  // Der Abstand über „Schmerz im Verlauf“ steht im Stylesheet, sonst bliebe er oben in der rechten Spalte stehen
+  assert.ok(app.includes('<h2 class="sv">Schmerz im Verlauf</h2>')); assert.ok(html.includes('.sv{margin-top:34px}')); assert.ok(html.includes('#app>.sp+.sp>:first-child{margin-top:0;border-top:0}'));
+  assert.match(html, /#app>\.sp\{display:block\}/); assert.match(html, /#app:has\(>\.sp\)>:not\(\.sp\)\{grid-column:1\/-1\}/);
+});

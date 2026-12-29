@@ -15,6 +15,8 @@
 *{box-sizing:border-box;min-width:0}html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:var(--f3)/1.45 Figtree,system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
 #app{max-width:520px;margin:auto;min-height:100dvh;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(100px + env(safe-area-inset-bottom,0px))}
+/* Ab 900 px zwei Spalten auf „Heute“ und im Verlauf (Issue 34). Was nicht in einer Hälfte liegt, geht über beide */
+.sv{margin-top:34px}.sp{display:contents}@media(min-width:900px){#app:has(>.sp){max-width:1040px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:48px;align-items:start;align-content:start}#app>.sp{display:block}#app>.sp+.sp>:first-child{margin-top:0;border-top:0}#app:has(>.sp)>:not(.sp){grid-column:1/-1}}
 h1{font-size:var(--f1);line-height:1.08;margin:0 0 6px;font-weight:600}h2{font-size:var(--f2);line-height:1.2;margin:26px 0 10px}p{margin:0 0 12px}h1,h2,b,strong,summary{font-weight:600}h2 small{font-weight:400}
 button{font:600 var(--f3) Figtree,system-ui,sans-serif;min-height:48px;border-radius:14px;border:1.5px solid transparent;background:var(--ctl);color:var(--ink);padding:8px 16px;cursor:pointer}
 button:focus-visible{outline:3px solid var(--fok);outline-offset:2px}button:disabled{color:var(--mute);cursor:default}.go:disabled{background:var(--ctl);border-color:var(--ctl);color:var(--mute)}
