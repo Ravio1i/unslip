@@ -70,14 +70,14 @@ test('der Deploy setzt die Angaben ein, maskiert sie und bricht ab, wenn etwas f
 test('der Deploy füllt die Seiten nach den Tests aus, bekommt das Secret gereicht und prüft die laufende Fassung', () => {
   const wf = n => lies(`.github/workflows/${n}`);
   const d = wf('_deploy.yml');
-  assert.ok(d.indexOf('run: npm test') < d.indexOf('node deploy/rechtliches.mjs public') && d.indexOf('node deploy/rechtliches.mjs public') < d.indexOf('wrangler deploy --env'));
+  const folge = (text, teile) => { const s = teile.map(t => text.indexOf(t)); assert.ok(s[0] >= 0 && s.every((x, i) => !i || x > s[i - 1]), String(s)); }; // alle da und in dieser Reihenfolge
+  folge(d, ['run: npm test', 'node deploy/rechtliches.mjs public', 'wrangler deploy --env']);
   assert.match(d, /name: Impressum und Datenschutz ausfüllen\n        env:\n          IMPRESSUM: \$\{\{ secrets\.IMPRESSUM \}\}/);
   // Eine Version von vor diesen Seiten lässt sich weiter deployen, fehlt nur das Skript, bricht es ab
   assert.ok(d.includes('if [ ! -e deploy/rechtliches.mjs ] && [ ! -e public/impressum ] && [ ! -e public/datenschutz ]; then'));
   // Von Hand geht es denselben Weg, aber in einer Kopie
   const h = lies('deploy/von-hand.sh'); assert.equal(JSON.parse(lies('package.json')).scripts.deploy, 'deploy/von-hand.sh');
-  const stellen = ['mktemp -d', 'node deploy/rechtliches.mjs "$kopie/public"', '--assets "$kopie/public"'].map(t => h.indexOf(t));
-  assert.ok(stellen[0] >= 0 && stellen[0] < stellen[1] && stellen[1] < stellen[2], String(stellen));
+  folge(h, ['mktemp -d', 'node deploy/rechtliches.mjs "$kopie/public"', '--assets "$kopie/public"']);
   for (const n of ['deploy.yml', 'release.yml']) assert.match(wf(n), /^      IMPRESSUM: \$\{\{ secrets\.IMPRESSUM \}\}$/m, n);
   assert.match(lies('deploy/smoke-test.sh'), /for check in start stand recht daten;/);
 });

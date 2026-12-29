@@ -8,7 +8,7 @@ const QUELLE = readFileSync(new URL('../public/store.js', import.meta.url), 'utf
 function geraet() { const m = new Map(); return new Proxy({}, { ownKeys: () => [...m.keys()], getOwnPropertyDescriptor: (_, k) => m.has(k) ? { value: m.get(k), enumerable: true, configurable: true } : undefined, get: (_, k) => ({ getItem: k => m.get(k) ?? null, setItem: (k, v) => void m.set(k, String(v)), removeItem: k => void m.delete(k) })[k] ?? m.get(k) }); }
 const server = () => ({ ich: 'eins', docs: {}, netz: true, status: 0 });
 function fenster(sp, sv) {
-  const w = { localStorage: sp, addEventListener() {}, document: { addEventListener() {}, hidden: false }, location: { hostname: 'x' }, navigator: {}, AbortSignal, setTimeout, clearTimeout, TextEncoder, URL, console, btoa, atob, Date, Math,
+  const w = { localStorage: sp, addEventListener: (art, f) => (sv.hoert ??= []).push([art, f]), document: { addEventListener() {}, hidden: false }, location: { hostname: 'x', reload: () => { sv.neu = (sv.neu || 0) + 1; } }, navigator: {}, AbortSignal, setTimeout, clearTimeout, TextEncoder, URL, console, btoa, atob, Date, Math,
     fetch: async (u, o) => {
       if (!sv.netz) throw new TypeError('Failed to fetch');
       const antwort = (st, b) => ({ ok: st < 400, status: st, json: async () => b });
@@ -100,5 +100,15 @@ test('Ein Abgleich, der beim Löschen noch lief, bringt nichts zurück', async (
     let los; sv.halt = new Promise(r => { los = r; }); const alt = k.sync(); await kurz(5);
     await k[weg](); los(); await alt; await kurz();
     assert.deepEqual([n(k), k.ich().id, sp.getItem('disk-ich'), sp.getItem('disk-kopie')], [0, undefined, null, null], weg);
+  }
+});
+test('Löschen in einem Fenster gilt auch für einen Abgleich im anderen, und das andere fängt neu an', async () => {
+  for (const weg of ['kontoLoeschen', 'allesLoeschen']) {
+    const sp = geraet(), sv = server(); sv.docs['log/x'] = { t: '0' }; const a = fenster(sp, sv); await a.start(() => {}); sv.hoert = []; const b = fenster(sp, sv); await b.start(() => {}); await kurz();
+    let los; sv.halt = new Promise(r => { los = r; }); const alt = b.sync(); await kurz(5);
+    await a[weg](); los(); await alt; await kurz();
+    assert.deepEqual([sp.getItem('disk-ich'), sp.getItem('disk-kopie')], [null, null], weg);
+    for (const [art, f] of sv.hoert) if (art === 'storage') f({ key: 'disk-runde', newValue: sp.getItem('disk-runde') });
+    assert.equal(sv.neu, 1);
   }
 });

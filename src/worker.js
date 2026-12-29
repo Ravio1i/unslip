@@ -167,7 +167,9 @@ async function api(req, env, ctx) {
     case 'GET /all': {
       const alle = url.searchParams.has('alles');
       const { results } = await db.prepare(`SELECT path, data FROM eintraege WHERE nutzer=?1 AND (path LIKE 'meta/%' OR path IN (SELECT path FROM eintraege WHERE nutzer=?1 AND path LIKE 'log/%' ORDER BY t DESC LIMIT ${alle ? 100000 : 2000}))`).bind(ich).all();
-      const { name, betreiber, symptide, seit, ja } = await db.prepare(`SELECT p.name, p.betreiber, p.symptide, v.seit, ${gilt('p.id')} ja FROM personen p LEFT JOIN symptide_verbindung v ON v.nutzer=p.id WHERE p.id=?`).bind(ich).first(), knopf = Verbindung.geht(env);
+      const person = await db.prepare(`SELECT p.name, p.betreiber, p.symptide, v.seit, ${gilt('p.id')} ja FROM personen p LEFT JOIN symptide_verbindung v ON v.nutzer=p.id WHERE p.id=?`).bind(ich).first();
+      if (!person) return ABGEMELDET(); // Konto gerade gelöscht
+      const { name, betreiber, symptide, seit, ja } = person, knopf = Verbindung.geht(env);
       // Die Einträge sind schon JSON. Unverändert durchreichen spart Rechenzeit
       return new Response(`{"ich":${JSON.stringify({ id: ich, name, einwilligung: !!ja, betreiber: !!betreiber, symptide: altDa(env) && !!symptide || knopf && !!seit, ...(knopf && { symptideKnopf: true, ...(seit && { symptideSeit: seit }) }) })},"docs":{${results.map(r => JSON.stringify(r.path) + ':' + r.data).join(',')}}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
     }
@@ -249,12 +251,12 @@ async function api(req, env, ctx) {
     case 'POST /push': {
       const u = URL.canParse(body.endpoint) && new URL(body.endpoint);
       if (!u || u.protocol !== 'https:' || !DIENST.test(u.hostname)) return json({ fehler: 'daten' }, 400);
-      await db.batch([
+      const [neu] = await db.batch([
         db.prepare(`INSERT OR REPLACE INTO pushziele SELECT ?1,?2 WHERE ${gilt('?2')}`).bind(u.href, ich),
         db.prepare('DELETE FROM pushziele WHERE nutzer=?1 AND rowid NOT IN (SELECT rowid FROM pushziele WHERE nutzer=?1 ORDER BY rowid DESC LIMIT 10)').bind(ich),
         db.prepare("INSERT OR REPLACE INTO kv VALUES('origin',?)").bind(url.origin),
       ]);
-      return json({ ok: true });
+      return fehlt(neu) ? OHNE_JA() : json({ ok: true });
     }
     case 'DELETE /push':
       await db.prepare('DELETE FROM pushziele WHERE nutzer=? AND endpoint=?').bind(ich, String(body.endpoint)).run();

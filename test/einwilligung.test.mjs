@@ -89,12 +89,16 @@ test('Ein Ja, das sich mit dem Löschen überschneidet, hebt den Widerruf nicht 
   assert.equal((await ruf('POST /einwilligung', JA, a)).st, 401); assert.equal(sql('SELECT * FROM einwilligungen').length, 0);
 });
 test('Wird das Konto gleichzeitig gelöscht, bleibt nichts Neues davon liegen', async () => {
-  for (const [weg, body, tab, st] of [['POST /code/neu', {}, 'codes', 401], ['POST /push', { endpoint: 'https://fcm.googleapis.com/x' }, 'pushziele', 200],
+  for (const [weg, body, tab, st] of [['POST /code/neu', {}, 'codes', 401], ['POST /push', { endpoint: 'https://fcm.googleapis.com/x' }, 'pushziele', 403],
     ['POST /code', { code: 'AAAA' }, 'sitzungen', 401], ['POST /wege/verbinden', { anbieter: 'google' }, 'verbinden', 401], ['POST /symptide/start', {}, 'symptide_start', 401]]) {
     const { env, sql, leg, ruf, a } = await aufbau({ AUTH_SECRET: 'a'.repeat(32), GOOGLE_CLIENT_ID: 'x', GOOGLE_CLIENT_SECRET: 'x', SYMPTIDE_APP: 'https://symptide.example', SYMPTIDE_SECRET: 's'.repeat(32) }); await ruf('POST /einwilligung', JA, a);
     dazwischen(env, new RegExp('INTO ' + tab), () => { for (const t of ['personen WHERE id', 'sitzungen WHERE nutzer', 'einwilligungen WHERE nutzer']) leg(`DELETE FROM ${t}='A'`); });
     const r = await ruf(weg, body, a); assert.equal(r.st, st, weg); assert.equal(r.o.code, undefined); assert.equal(sql(`SELECT * FROM ${tab} WHERE nutzer='A'`).length, 0, tab);
   }
+});
+test('Wird das Konto während des Abrufs gelöscht, heißt es abgemeldet statt Serverfehler', async () => {
+  const { env, leg, ruf, a } = await aufbau(); dazwischen(env, /SELECT p\.name/, () => leg("DELETE FROM personen WHERE id='A'"));
+  assert.equal((await ruf('GET /all', null, a)).st, 401);
 });
 test('Konto löschen nimmt auch offene Codes per E-Mail mit, die nur an der Adresse hängen', async () => {
   const { sql, leg, ruf, a } = await aufbau();

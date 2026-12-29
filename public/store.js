@@ -2,13 +2,15 @@
 // hier gesammelt und später nachgereicht, damit keine Einheit verloren geht.
 window.Konto = (() => {
   // Jede wartende Änderung hat ihren eigenen Schlüssel, damit sich App und Browser-Tab nichts überschreiben
-  const KOPIE = 'disk-kopie', ALT = 'disk-wartet', W = 'disk-w-', ICH = 'disk-ich', ZU = 'disk-zu', EIGENE = ['unslip-gym', 'unslip-runde', 'unslip-musik', 'unslip-musik-neu'], hoerer = new Set();
+  const KOPIE = 'disk-kopie', ALT = 'disk-wartet', W = 'disk-w-', ICH = 'disk-ich', ZU = 'disk-zu', RUNDE = 'disk-runde', EIGENE = ['unslip-gym', 'unslip-runde', 'unslip-musik', 'unslip-musik-neu'], hoerer = new Set();
   const FASSUNG = 1; // der Text der Einwilligung, wie in src/einwilligung.js
   const lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (_) { return d; } };
   const merke = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
   const weg = k => { try { localStorage.removeItem(k); } catch (_) {} };
   const schluessel = () => Object.keys(localStorage).filter(k => k.startsWith(W)).sort();
-  let docs = lies(KOPIE, {}), ich = lies(ICH, null), nurHier = [], laeuft = null, raus = () => {}, frisch = false, nr = 0, runde = 0;
+  let docs = lies(KOPIE, {}), ich = lies(ICH, null), nurHier = [], laeuft = null, raus = () => {}, frisch = false, nr = 0, geleert = 0;
+  // Ändert sich mit jedem Leeren, auch aus einem anderen Fenster. Antworten auf ältere Anfragen gelten dann nicht mehr
+  const runde = () => geleert + '|' + lies(RUNDE, 0);
   const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 
@@ -33,7 +35,7 @@ window.Konto = (() => {
   const melde = () => { merke(KOPIE, docs); hoerer.forEach(f => f()); };
   async function abgleich() {
     const entferne = w => { if (w.k) weg(w.k); else nurHier = nurHier.filter(n => n !== w); };
-    let ohneJa = false; const start = runde;
+    let ohneJa = false; const start = runde();
     for (let w; (w = wartet().find(n => !ohneJa || !(n.data || n.teil)));) {
       const { k, ich: _, ...x } = w;
       try { await (w.data || w.teil ? ruf('PUT', '/doc', x) : ruf('DELETE', '/doc', x)); }
@@ -47,16 +49,17 @@ window.Konto = (() => {
       entferne(w);
     }
     const neu = await ruf('GET', '/all');
-    if (start !== runde) return; // Inzwischen ist hier alles gelöscht oder jemand anderes angemeldet, diese Antwort gilt nicht mehr
+    if (start !== runde()) return; // Inzwischen ist hier alles gelöscht oder jemand anderes angemeldet, diese Antwort gilt nicht mehr
     ich = neu.ich; merke(ICH, ich); weg(ZU); docs = neu.docs; wartet().forEach(setze); frisch = true; melde();
   }
   // Immer nur ein Abgleich gleichzeitig, auch über mehrere Fenster
   const einzeln = f => navigator.locks ? navigator.locks.request('unslip-abgleich', f) : f();
   // Abgemeldet: Die Kopie verschwindet, Ungesendetes bleibt verdeckt liegen, bis dieselbe Person wieder da ist
   const sperre = () => { docs = {}; frisch = false; weg(KOPIE); merke(ZU, 1); };
+  const zufall = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   function versuch() {
     if (laeuft) return laeuft;
-    const start = runde, p = einzeln(abgleich).catch(e => { if (start === runde) throw e; }).finally(() => { if (laeuft === p) laeuft = null; });
+    const start = runde(), p = einzeln(abgleich).catch(e => { if (start === runde()) throw e; }).finally(() => { if (laeuft === p) laeuft = null; });
     return laeuft = p;
   }
   const zu = e => e.status === 401 || e.status === 409;
@@ -72,13 +75,14 @@ window.Konto = (() => {
     clearTimeout(spaeter); spaeter = setTimeout(() => (laeuft || Promise.resolve()).then(sync, sync), warte);
     return ok;
   }
-  const leere = () => { runde++; laeuft = null; docs = {}; nurHier = []; ich = null; frisch = false; [KOPIE, ALT, ICH, ZU, ...EIGENE, ...schluessel()].forEach(weg); };
+  const leere = () => { geleert++; laeuft = null; docs = {}; nurHier = []; ich = null; frisch = false; [KOPIE, ALT, ICH, ZU, ...EIGENE, ...schluessel()].forEach(weg); merke(RUNDE, zufall()); };
   const loesche = async pfad => { const r = await ruf('POST', pfad, { sicher: 'ja' }); leere(); return !!r.symptideOffen; };
   // Meldet sich auf dem Gerät jemand anderes an, darf nichts von vorher übrig bleiben
   const drin = r => { const anders = !!ich && ich.id !== r.ich; if (anders) leere(); weg(ZU); return anders; };
   addEventListener('online', sync);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
-  addEventListener('storage', e => { if (e.key?.startsWith(W) && e.newValue) { const w = JSON.parse(e.newValue); if (!w.ich || w.ich === ich?.id) { setze(w); hoerer.forEach(f => f()); } } });
+  // Wurde in einem anderen Fenster gelöscht oder abgemeldet, fängt dieses neu an und behält nichts im Speicher
+  addEventListener('storage', e => { if (e.key === RUNDE && e.newValue) return location.reload(); if (e.key?.startsWith(W) && e.newValue) { const w = JSON.parse(e.newValue); if (!w.ich || w.ich === ich?.id) { setze(w); hoerer.forEach(f => f()); } } });
 
   const abo = async () => (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
   return {
@@ -136,7 +140,7 @@ window.Konto = (() => {
     // Empfehlungen zu ausgezählten Zeilen als { tipps: [{ zu, text }] }
     empfiehl: zeilen => ruf('POST', '/empfehlungen', { zeilen }, 30000),
     // Ein Abgleich, der schon lief, weiß noch nichts vom Ja und würde es wieder überschreiben. Darum erst sein Ende abwarten
-    async einwilligen() { const start = runde; await ruf('POST', '/einwilligung', { gesundheit: true, alter: true, fassung: FASSUNG }); await laeuft?.catch(() => {}); if (start !== runde) return; ich = { ...ich, einwilligung: true }; merke(ICH, ich); sync(); },
+    async einwilligen() { const start = runde(); await ruf('POST', '/einwilligung', { gesundheit: true, alter: true, fassung: FASSUNG }); await laeuft?.catch(() => {}); if (start !== runde()) return; ich = { ...ich, einwilligung: true }; merke(ICH, ich); sync(); },
     andereAbmelden: () => ruf('POST', '/abmelden/andere', {}),
     neuerCode: async () => (await ruf('POST', '/code/neu', {})).code,
     // Beide liefern true, wenn Symptide nichts vom Trennen weiß
