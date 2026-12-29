@@ -122,9 +122,13 @@ const ePruef=ids=>{const l=last(),s=phase(),g=gymHeute(),p=pausen();return Eigen
 const passtHin=ids=>{const h=ePruef(ids).hin,m={};for(const x of ids)if(h[x])(m[h[x]]=m[h[x]]||[]).push(X[x].n);const l=Object.entries(m);return l.length?`<div class="phin">${l.map(([g,n])=>`<p><b>${g}:</b> ${n.join(', ')}</p>`).join('')}<p>Hör auf, wenn es wehtut oder weiter ins Bein zieht.</p></div>`:''};
 // Die fertigen Einheiten auf der Seite „Einheiten“, je mit dem Bild einer typischen Übung
 const BILD={locker:'cobra',spazieren:'spazieren',sanft:'fersen',entspannen:'stufenlage',unterwegs:'schwing',abend:'atmen',beweglich:'katze',dehnen:'hueftbeuger',kraft:'bruecke',stehen:'wandsitz',ruecken:'rueckenw',hueftpo:'donkey',rumpf:'plank',halten:'plankknie',beine:'ausfall',beine2:'beuge',mobil:'schwimmer',hueftmobil:'hueftcar',ganz:'standwaage',kurz:'seitstuetz',springen:'sprung',sanftlang:'becken',beweglang:'nerv',rundlang:'vier',kraftlang:'beuge',mobillang:'neunzig',ganzlang:'cossack'};
+// Die offenen Abschnitte klappen über ihre Überschrift zu. Was zu ist, bleibt auf diesem Gerät gemerkt, auch über Neuladen hinweg
+const ZUK='unslip-zu',zuLies=()=>{try{const l=JSON.parse(localStorage.getItem(ZUK));return Array.isArray(l)?l:[]}catch(_){return[]}};
+const zuMerk=(k,auf)=>{const l=zuLies().filter(x=>x!=k);if(!auf)l.push(k);try{l.length?localStorage.setItem(ZUK,JSON.stringify(l)):localStorage.removeItem(ZUK)}catch(_){}};
+const abschnitt=(k,t,h)=>`<details class="absn" data-absn="${k}" ${zuLies().includes(k)?'':'open'}><summary><h2>${t}</h2>${sym('M9 5l7 7-7 7')}</summary>${h}</details>`;
 // Offen sind die eigene Phase und das Sanfte, das immer geht. Die anderen Phasen klappen auf, damit die Liste ruhig bleibt
 const phListe=()=>{const n=Phase.nr(phase().p),li=k=>`<button class="li" data-r="${k}">${img(BILD[k])}<span>${R[k].n}<small>${zahlU(rU(k).length)}, etwa ${mn(rdi(rU(k)))}</small></span></button>`,je=i=>Object.keys(BILD).filter(k=>Phase.RUNDE[k]==i).map(li).join(''),name=i=>PI[Phase.IDS[i-1]].n;
- return[n,1].filter((i,j,a)=>a.indexOf(i)==j).map(i=>`<h2>${name(i)}</h2>${je(i)}`).join('')+`<h2>${n>1?'Andere Phasen':'Spätere Phasen'}</h2><div class="grp phn">${[2,3,4].filter(i=>i!=n).map(i=>klapp(`<span>${name(i)}</span>${sym('M9 5l7 7-7 7')}`,je(i))).join('')}</div>`};
+ return[n,1].filter((i,j,a)=>a.indexOf(i)==j).map(i=>abschnitt(Phase.IDS[i-1],name(i),je(i))).join('')+`<h2>${n>1?'Andere Phasen':'Spätere Phasen'}</h2><div class="grp phn">${[2,3,4].filter(i=>i!=n).map(i=>klapp(`<span>${name(i)}</span>${sym('M9 5l7 7-7 7')}`,je(i))).join('')}</div>`};
 const eLi=r=>`<button class="li" data-eauf="${E(r)}">${img(R[r].x[0])}<span>${E(R[r].n)}<small>${zahlU(R[r].x.length)}, etwa ${mn(rdi(R[r].x))}</small></span></button>`,zahlU=n=>n==1?'1 Übung':n+' Übungen';
 const eEin=id=>klapp('Zu einer eigenen Einheit hinzufügen',`${eigene().length?chips(Object.fromEntries(eigene().map(r=>[r,E(R[r].n)])),eigene().filter(r=>R[r].x.includes(id)),'ein'):''}<button class="w" data-bau="" data-mitx="${id}" style="margin:0 0 14px">Neue Einheit mit dieser Übung</button>`),zur=d=>S.von=='zeit'?'zeit':S.von=='auswahl'&&R[S.r]?'auswahl':S.von=='einheit'&&R[S.e]?'einheit':S.von=='heute'?'heute':d;
 function vor(p){const te=!rows.some(bad)&&rows.find(r=>istTest(r)&&r.after&&!r.later&&now()-Date.parse(r.after.t)<Erkunden.WARTE*6e4);
@@ -669,6 +673,8 @@ const ppZeig=()=>$('pp').innerHTML=Q[qi]&&Q[qi].frei&&run?PA+`M5 12l5 5 9-10" fi
 const resume=()=>{run=true;if(S.run)delete S.run.fehlt;ppZeig();musik()};
 const jump=d=>{const g=S.run,s=Q[qi];if(d>0){g.sprung[s.n]=1;if(s.k=='up'&&left<s.s/2&&!g.getan.includes(s.id))g.getan.push(s.id)}const f=n=>Q.findIndex(x=>x.n==n),n=Q[qi].n,w=d>0?Q.findIndex((x,i)=>i>qi&&x.n==n&&x.k=='sw'):-1,i=w<0?f(n+d):w;if(d<0&&(i<0||qi>f(n)+1))qi=f(n);else qi=i<0?Q.length:i;if(d<0&&Q[qi])delete g.sprung[Q[qi].n];resume();step()};
 const tog=(a,k)=>a.includes(k)?a.filter(x=>x!=k):[...a,k];
+// toggle steigt nicht auf, deshalb beim Einfangen
+document.addEventListener('toggle',e=>{const k=e.target.dataset?.absn;if(k&&e.target.isConnected)zuMerk(k,e.target.open)},true);
 document.addEventListener('input',e=>{if(e.target.id=='dau'){S.dz=Dauer.STUFEN[e.target.value];dZeig()}if(e.target.id=='bn'&&S.bau)S.bau.n=e.target.value;if(e.target.id=='fr'){filmHalt();filmTag(+e.target.value)}if(e.target.dataset.txt)S.txt[e.target.dataset.txt]=e.target.value});
 // Wischen auf einer Übung in der Übersicht. Senkrecht scrollt weiter der Browser (touch-action:pan-y), er bricht die Geste dann selbst ab.
 // Am Bildschirmrand gehört das Wischen der Zurück-Geste von Android. Die Maus nimmt den Knopf
