@@ -151,7 +151,8 @@ test('die Tür zeigt keinen Hinweis zum Installieren, das Profil erklärt die zw
   assert.match(box, /da&&cur=='heute'&&Heute\.einbauZeigen\(/, 'die Karte gibt es nur angemeldet auf „Heute“');
   assert.doesNotMatch(box, /:inst&&!alsApp\(\)/, 'kein Knopf mehr ohne Anmeldung oder vor dem ersten Erfolg');
   assert.match(box, /weg=='iphone'\?IPHONE_WEG/);
-  assert.match(app, /'instweg'in D\)\{instZu=true;zuMerk\('einbau',false\)/, '„Jetzt nicht“ wird gemerkt');
+  assert.match(app, /'instweg'in D\)\{instZu=true;zuMerk\('einbau',false\);zeigInst\(\)\}/, '„Jetzt nicht“ wird gemerkt und die Karte neu gezeichnet');
+  assert.match(box, /rows\.filter\(r=>r\.kind=='session'&&!r\.stop\)\.length/, 'eine wegen Schmerz abgebrochene Einheit zählt nicht als erster Erfolg');
   assert.match(box, /instZu\|\|zuLies\(\)\.includes\('einbau'\)/, 'die Karte geht auch zu, wenn der Browser nichts speichern lässt');
   const tuer = app.slice(app.indexOf('function tuer('), app.indexOf('async function los('));
   assert.doesNotMatch(tuer, /instBox|data-inst/);
