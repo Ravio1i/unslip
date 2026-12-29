@@ -64,7 +64,7 @@ test('Verwerfen lässt sich kurz rückgängig machen, ein Test und eine späte A
   assert.ok(app.includes("else{stop();rMerk();rVerwirf();S.run=null;if(statt())history.back();show()}}"));
   assert.ok(app.includes("else{S.run=null;rVerwirf();show()}}}"));
   assert.ok(app.includes("if(D.wieder=='einheit'){rZurueck();go('heute')}else{holZurueck();show()}"));
-  assert.match(app,/wieder\?` <button data-wieder\$\{wieder=='einheit'\?'="einheit"':''\}>Rückgängig<\/button>`/);
+  assert.ok(app.includes("wieder?` <button data-wieder${typeof wieder=='string'?`=\"${wieder}\"`:''}>Rückgängig</button>`"));
 });
 
 // Issue 34: Im Querformat lag die Zahl halb unter den Knöpfen, die Figur war winzig

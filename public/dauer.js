@@ -39,5 +39,25 @@ globalThis.Dauer = (() => {
     const ids = [...plan.filter(x => rang(x) < mitte), ...k, ...plan.filter(x => rang(x) >= mitte && rang(x) < 8), ...ende, ...plan.filter(x => rang(x) >= 8 && rang(x) >= mitte)];
     const s = summe(ids); return { ids, sek: s, dazu, knapp: !laenger && s < max * .8 && [...einmal, ...frei].every(x => wahl.includes(x)), laenger, gemischt: summe(dazu) > s / 2 };
   }
-  return { STUFEN, VOR, KRAFT_AB, GEMISCHT, AEHNLICH, stufe, text, bau };
+  // Übersicht vor dem Start: u = {weg: [entfernt], statt: {alt: neu}, nein: [schon abgelehnt]}. Es wird auf die Liste angewendet statt sie zu ersetzen,
+  // damit die Änderung bleibt, wenn man danach am Regler zieht. Bleibt so gar nichts übrig, gilt die Liste unverändert
+  function geaendert(ids, u) {
+    if (!u) return ids;
+    const l = [...new Set(ids.map(x => u.statt[x] ?? x))].filter(x => !u.weg.includes(x)); return l.length ? l : ids;
+  }
+  function aendere(u, x, neu) {
+    const { weg = [], statt = {}, nein = [] } = u || {}, alt = Object.keys(statt).find(k => statt[k] === x) ?? x;
+    return { weg: neu ? weg : [...weg, x], statt: neu ? { ...statt, [alt]: neu } : statt, nein: [...nein, x] };
+  }
+  // Gibt es nichts mehr von derselben Art, geht eine verwandte. Welche verwandt ist, ist eine eigene Festlegung
+  const NAH = { ausdauer: 'mobilitaet', mobilitaet: 'dehnung', dehnung: 'mobilitaet', erholung: 'mobilitaet', balance: 'stabilitaet', stabilitaet: 'isometrie', isometrie: 'stabilitaet', kraft: 'isometrie' };
+  /* Eine andere Übung für die Stelle von x, oder ''. ids: die Liste, nein: schon abgelehnt, max: Sekunden für die ganze Einheit, Rest wie bei bau().
+     Zuerst zählt die gewählte Zeit, dann die Art, dann nichts sehr Ähnliches, dann „Tut mir gut“ und was am längsten her ist */
+  function ersatz({ ids, x, vorrat, nein = [], sek, art, zuletzt = () => 0, gern = [], max = Infinity }) {
+    const rest = ids.filter(y => y !== x), zeit = max - rest.reduce((a, y) => a + sek(y), 0);
+    const wert = y => [sek(y) > zeit, art(y) !== art(x), AEHNLICH.some(l => l.includes(y) && l.some(z => rest.includes(z))), !gern.includes(y), zuletzt(y), Math.abs(sek(y) - sek(x))].map(Number);
+    const vor = (a, b) => { const i = a.w.findIndex((v, j) => v !== b.w[j]); return i < 0 ? 0 : a.w[i] - b.w[i]; };
+    return [...new Set(vorrat)].filter(y => !ids.includes(y) && !nein.includes(y) && [art(x), NAH[art(x)]].includes(art(y))).map(y => ({ y, w: wert(y) })).sort(vor)[0]?.y || '';
+  }
+  return { geaendert, aendere, ersatz, NAH, STUFEN, VOR, KRAFT_AB, GEMISCHT, AEHNLICH, stufe, text, bau };
 })();

@@ -73,3 +73,46 @@ test('Selbst gewählte Phase: erst ihre eigenen Übungen, der Rest nur, wenn sie
     if (n === 4 && m === 30) assert.ok(b.sek > 28 * 60, wo);
   }
 });
+test('Übersicht: Entfernen und Tauschen gelten auch nach dem Regler, nie doppelt, nie leer', () => {
+  const { geaendert, aendere } = Dauer, l = ['gehen', 'katze', 'bug'];
+  assert.equal(geaendert(l, null), l);
+  const weg = aendere(null, 'katze'); assert.deepEqual(geaendert(l, weg), ['gehen', 'bug']); assert.deepEqual(geaendert([...l, 'child'], weg), ['gehen', 'bug', 'child']);
+  let u = aendere(null, 'katze', 'becken'); u = aendere(u, 'becken', 'cobra');
+  assert.deepEqual(geaendert(l, u), ['gehen', 'cobra', 'bug'], 'zweimal tauschen bleibt an derselben Stelle'); assert.deepEqual(u.nein, ['katze', 'becken']);
+  assert.deepEqual(geaendert(['gehen', 'katze', 'cobra'], u), ['gehen', 'cobra'], 'steht der Ersatz schon in der Liste, kommt er nur einmal');
+  assert.deepEqual(geaendert(l, aendere(u, 'cobra')), ['gehen', 'bug'], 'auch der Ersatz lässt sich entfernen');
+  assert.deepEqual(geaendert(['katze'], weg), ['katze'], 'leer wird die Einheit nie');
+});
+test('Ersatz: gleiche Art, nichts aus der Liste, nichts Abgelehntes, nur aus dem Vorrat', () => {
+  const e = (x, ids, o = {}) => Dauer.ersatz({ ids, x, vorrat: pool(2), sek, art, ...o });
+  for (const nr of [1, 2, 3, 4]) for (const r of Object.keys(Phase.RUNDE).filter(r => R[r]?.x.length && Phase.RUNDE[r] <= nr)) for (const x of R[r].x) {
+    const y = e(x, R[r].x, { vorrat: pool(nr) }); if (!y) continue;
+    assert.ok(!R[r].x.includes(y) && Phase.UEBUNG[y] <= nr && [art(x), Dauer.NAH[art(x)]].includes(art(y)), `${r} ${x} ${y}`);
+  }
+  assert.equal(art(e('bruecke', R.kraft.x)), 'isometrie'); assert.notEqual(e('bruecke', R.kraft.x, { nein: [e('bruecke', R.kraft.x)] }), e('bruecke', R.kraft.x));
+  assert.equal(art(e('gehen', ['gehen', 'marschstand'], { vorrat: pool(2).filter(y => !X[y].raus) })), 'mobilitaet', 'keine Ausdauer mehr übrig: verwandte Art');
+  assert.equal(e('gehen', ['gehen'], { vorrat: ['tandem'] }), '', 'nichts Verwandtes: ehrlich nichts');
+  assert.equal(e('katze', ['katze'], { gern: ['kreis'] }), 'kreis');
+  const max = sek('bug') + sek('marschstand'), z = e('marschstand', ['marschstand', 'bug'], { max }); assert.ok(sek(z) + sek('bug') <= max, 'bleibt in der gewählten Zeit');
+});
+// app.js braucht einen Browser, deshalb laufen hier nur die herausgelösten Teile mit erfundenem Stand
+test('Was als Ersatz in Frage kommt: nie vor der Phase, nichts Pausiertes, bei starkem Schmerz nur Passendes', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), quelle = app.match(/function umVorrat\(x\)[\s\S]*?\n return\[ePruef.*\n/)[0];
+  const alle = Object.keys(X), KRAFT = alle.filter(x => art(x) === 'kraft'), SANFT = ['gehen', 'bein', 'atmen'];
+  const v = (x, o = {}) => new Function('w', `const{cur,S,Phase,phase,last,nurKat,X,ortPlan,Gym,ALLE,Ort,KRAFT,SANFT,frueh,vorneZu,Erkunden,pausen,ePruef,rows,bad,lvl}=w;${quelle};return umVorrat`)({
+    cur: 'zeit', S: { zt: { p: 'stabil' }, r: '' }, Phase, phase: () => ({ heute: 'erholen' }), last: () => null, nurKat: () => [], X, ortPlan: () => ({ jetzt: ['gehen'], auch: ['rueck'] }), Gym: { UEBUNGEN: {} }, ALLE: alle, Ort, KRAFT, SANFT,
+    frueh: () => false, vorneZu: () => false, Erkunden: { GRUPPE: { vorne: ['hinge'] } }, pausen: () => ({ vier: {} }), ePruef: l => ({ gehen: l.filter(y => !KRAFT.includes(y)) }), rows: [], bad: () => false, lvl: l => l.level, ...o })(x);
+  const [gut, sonst] = v('stufe'); assert.ok(gut.length && sonst.some(y => KRAFT.includes(y)));
+  for (const y of [...gut, ...sonst]) assert.ok(Phase.UEBUNG[y] <= 2 && y !== 'vier' && art(y) !== 'plyometrie', y);
+  assert.deepEqual(v('katze')[1], [], 'was passt, wird nie durch etwas weniger Passendes ersetzt');
+  assert.deepEqual(v('stufe', { last: () => ({ level: 'stark' }) })[1], []); assert.deepEqual(v('stufe', { rows: [1], bad: () => true })[1], []);
+  assert.ok(v('gehen', { cur: 'auswahl', S: { r: 'ruhig' } }).flat().every(y => SANFT.includes(y)));
+  assert.deepEqual(v('gehen', { cur: 'uebungen', S: {} }), [['gehen', 'rueck'], []]);
+});
+test('Wischen: senkrecht scrollt der Browser, der Rand bleibt der Zurück-Geste, ein Knopf macht dasselbe', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
+  assert.match(html, /\.wzv\{[^}]*touch-action:pan-y pinch-zoom/); assert.match(html, /\.wzk\{[^}]*visibility:hidden\}/);
+  assert.ok(app.includes('e.clientX<RAND||e.clientX>innerWidth-RAND')); assert.match(app, /data-wzm aria-expanded="false" aria-label="\$\{X\[x\]\.n\}: entfernen oder tauschen"/);
+  // Die Änderung gilt nur für dieses Mal: Der Start und ein neues Öffnen vergessen sie, gespeichert wird sie nie
+  assert.match(app, /function play\(r,ids,ab\)\{if\(!ids\.length\)return;S\.um=null;/); assert.doesNotMatch(app.match(/function umTu[\s\S]*?\n(?=\/\/)/)[0], /db\.|put\(/);
+});
