@@ -13,8 +13,8 @@ for(const id in Gym.UEBUNGEN){X[id]={...Gym.UEBUNGEN[id],gym:1,art:ARTVON[id]};P
 const db=window.Konto,ALLE=Object.keys(X).filter(id=>!Object.values(Erkunden.RI).some(t=>t.id==id));let rows=[],meta={},cur='heute',shown=10,mt=0;
 let S={q:{},neu:false,r:'',ex:'cobra',ton:true,run:null,fb:{},sp:{},na:{pos:[]},txt:{},nz:false};
 const now=()=>Date.now(),T=r=>Date.parse(r.t),day=t=>new Date(t).toDateString(),hm=t=>new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}),today=r=>day(r.t)==day(now());
-// weg: Pfad eines neuen Eintrags, den „Rückgängig“ wieder löscht. wieder: „Rückgängig“ holt den zuletzt gelöschten Eintrag zurück
-let msgT=0;const say=(t,weg,wieder)=>{msgT=Date.now();$('msg').innerHTML=E(t)+(weg?` <button data-undo="${E(weg)}">Rückgängig</button>`:wieder?' <button data-wieder>Rückgängig</button>':'');clearTimeout(mt);mt=setTimeout(()=>$('msg').textContent='',weg||wieder?7000:4000)};
+// weg: Pfad eines neuen Eintrags, den „Rückgängig“ wieder löscht. wieder: „Rückgängig“ holt den zuletzt gelöschten Eintrag zurück, mit 'einheit' die eben verworfene Einheit
+let msgT=0;const say=(t,weg,wieder)=>{msgT=Date.now();$('msg').innerHTML=E(t)+(weg?` <button data-undo="${E(weg)}">Rückgängig</button>`:wieder?` <button data-wieder${wieder=='einheit'?'="einheit"':''}>Rückgängig</button>`:'');clearTimeout(mt);mt=setTimeout(()=>$('msg').textContent='',weg||wieder?7000:4000)};
 const nid=()=>now().toString(36)+Math.random().toString(36).slice(2,6);
 async function put(path,o,ok,undo){if(!db.setze(path,o))say('Der Speicher auf dem Handy ist voll. Lass die App mit Netz offen, bis der Eintrag gesendet ist.');else if(ok)say(navigator.onLine===false?ok+' Wird gesendet, sobald du Netz hast.':ok,undo&&path);return true}
 // Zwischenergebnis merken, solange sich die Einträge nicht ändern. Zeitabhängiges höchstens 20 Sekunden lang
@@ -217,6 +217,10 @@ const holOffene=()=>{const r=offene();if(!r)return false;S.run={id:r.id,r:r.r,id
 // Die laufende Einheit liegt auf dem Gerät, damit sie Neuladen und Zurück übersteht
 const rMerk=weg=>{try{const g=S.run;if(weg||!g||g.r=='test')localStorage.removeItem(RK);else localStorage.setItem(RK,JSON.stringify({ich:db.ich().id,t:now(),r:g.r,rn:g.rn,ids:g.ids,getan:g.getan,voll:g.voll,sprung:g.sprung,dauer:g.dauer,n:Q[qi]?Q[qi].n:0,...(rausJetzt()?uhrBis?{bis:uhrBis}:{rest:left}:{})}))}catch(_){}};
 const rLauf=()=>{try{const o=JSON.parse(localStorage.getItem(RK));return o&&o.ich==db.ich().id&&now()-o.t<3*36e5&&o.ids.every(i=>X[i])?o:null}catch(_){return null}};
+// Verwerfen löscht den gemerkten Stand, hält ihn aber für „Rückgängig“ kurz fest
+let rWeg=null;
+const rVerwirf=()=>{let roh=null;try{roh=localStorage.getItem(RK)}catch(_){}rWeg=Heute.verworfen(roh,now());rMerk(true);say('Einheit verworfen.',0,rWeg&&'einheit')};
+const rZurueck=()=>{const v=rWeg;rWeg=null;if(!Heute.holbar(v,now()))return say('Das geht nicht mehr.');try{localStorage.setItem(RK,v.roh);say('Die Einheit ist wieder da.')}catch(_){say('Das ging nicht, der Speicher ist voll.')}};
 const rWeiter=o=>play(o.r,o.ids,{rn:o.rn,dauer:o.dauer,getan:o.getan,voll:o.voll,sprung:o.sprung||{},n:o.n,...(o.bis?{bis:o.bis}:{}),...(o.rest!=null?{rest:o.rest}:{})});
 function rBox(){const o=rLauf(),l=last();if(!o)return'';const rest=o.ids.slice(o.n),nein=!rest.every(x=>SANFT.includes(x))&&(rows.some(bad)||l&&lvl(l)=='stark')||rest.some(x=>pausen()[x]);
  return`<div class="auf frage"><b>Deine Einheit „${E(rName(o.r,o.rn)||X[o.ids[0]].n)}“ ist unterbrochen.</b>${nein?'<p>Nach deinen letzten Einträgen passt eher etwas Sanftes.</p>':''}<button data-rl="weiter">Weitermachen</button>${o.getan.length?'<button data-rl="ende">Beenden und eintragen</button>':''}<button data-rl="weg">Verwerfen</button></div>`}
@@ -624,8 +628,8 @@ document.addEventListener('input',e=>{if(e.target.id=='dau'){S.dz=Dauer.STUFEN[e
 document.addEventListener('click',async ev=>{const b=ev.target.closest('button');if(!b)return;const D=b.dataset,t=new Date().toISOString();
  if(b.id=='pp'){if(run&&Q[qi]&&Q[qi].frei)weiter();else if(run){run=false;ppZeig();musik();uhrNeu()}else{end=now()+left*1000;resume();uhrNeu()}}
  else if(b.id=='pw')jump(1);else if(b.id=='pv')jump(-1);else if(b.id=='px')beenden();
- else if(D.pr){$('pfr').hidden=true;if(D.pr=='weiter'){if(!S.hist){history.pushState({runde:1},'');S.hist=true}end=now()+left*1000;resume();uhrNeu();$('pp').focus({preventScroll:true})}else if(D.pr=='halt')fertigRunde(Q[qi].id);else if(D.pr=='ende')fertigRunde();else{stop();rMerk(true);S.run=null;if(statt())history.back();show()}}
- else if(D.rl){const o=rLauf();if(!o)return show();if(D.rl=='weiter')rWeiter(o);else{S.run={...o};if(D.rl=='ende'&&sichere())go('danach');else{S.run=null;rMerk(true);show()}}}
+ else if(D.pr){$('pfr').hidden=true;if(D.pr=='weiter'){if(!S.hist){history.pushState({runde:1},'');S.hist=true}end=now()+left*1000;resume();uhrNeu();$('pp').focus({preventScroll:true})}else if(D.pr=='halt')fertigRunde(Q[qi].id);else if(D.pr=='ende')fertigRunde();else{stop();rMerk();rVerwirf();S.run=null;if(statt())history.back();show()}}
+ else if(D.rl){const o=rLauf();if(!o)return show();if(D.rl=='weiter')rWeiter(o);else{S.run={...o};if(D.rl=='ende'&&sichere())go('danach');else{S.run=null;rVerwirf();show()}}}
  else if('offen'in D){if(holOffene())go('danach');else show()}
  else if(D.undo){db.loesche(D.undo);say('Rückgängig gemacht.');show()}
  else if(b.id=='pst')setzStimme(!stimme);
@@ -729,7 +733,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
    // Die Frage bleibt nicht scharf: Nach ein paar Sekunden ist der Knopf wieder der Papierkorb
    setTimeout(()=>{if(b.isConnected&&b.dataset.sure&&!b.disabled){delete b.dataset.sure;b.innerHTML=alt[0];if(alt[1])b.setAttribute('aria-label',alt[1])}},SCHARF)}
   else{b.disabled=true;loescheEintrag(D.x)}}
- else if('wieder'in D){holZurueck();show()}});
+ else if('wieder'in D){if(D.wieder=='einheit'){rZurueck();go('heute')}else{holZurueck();show()}}});
 // Löschen mit Rückgängig: Der Eintrag bleibt gemerkt, solange die Meldung steht, samt der Phase, falls das Löschen sie zurückstellt
 const SCHARF=5000;let geloescht=null;
 function loescheEintrag(id){const r=rows.find(x=>x.id==id);if(!r)return;const{id:_,...data}=r;geloescht={path:'log/'+id,data,phase:null};db.loesche(geloescht.path);let t='Gelöscht.';
