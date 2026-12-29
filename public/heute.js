@@ -18,5 +18,7 @@ globalThis.Heute = (() => {
   const fehlt = (f, mitLast) => [!f.lv && 'Wie stark', f.lv && f.lv != 'keine' && !f.dir && 'Seit dem letzten Mal', mitLast && !f.last && 'Wie anstrengend'].filter(Boolean);
   // Geht es nach dem Speichern ohne die Seite „Gut gemacht“ zurück auf „Heute“? Nur, wenn dort nichts stünde, was man lesen muss
   const direkt = ({ schlecht, test, unklar, leise, nerv }) => !(schlecht || test || unklar || leise || nerv);
-  return { FRISCH, sanft, wieEben, kopie, fehlt, direkt };
+  // Woran der Knopf „Wie um …“ seinen Eintrag wiedererkennt: Uhrzeit und die gezeigten Werte. Eine Berichtigung behält die Uhrzeit, ändert aber die Werte
+  const marke = (t, lv, weit) => [t, lv, weit ?? ''].join('|');
+  return { FRISCH, sanft, wieEben, kopie, fehlt, direkt, marke };
 })();
