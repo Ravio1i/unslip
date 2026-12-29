@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import worker from '../src/worker.js';
 import { sende, wandle } from '../src/symptide.js';
+import { JA } from './hilfe/ja.mjs';
 
 function d1() {
   const s = new DatabaseSync(':memory:');
@@ -25,7 +26,7 @@ async function ruf(weg, body, s) {
   const l = neben; neben = []; await Promise.all(l);
   return { st: r.status, o: await r.json(), s: r.headers.get('set-cookie')?.match(/__Host-s=([\w-]*)/)?.[1] };
 }
-const rein = async code => (await ruf('POST /code', { code })).s, wartet = () => env.DB.roh.prepare('SELECT (SELECT count(*) FROM symptide)+(SELECT count(*) FROM symptide_wartet) n').get().n;
+const rein = async code => { const { s } = await ruf('POST /code', { code }); await ruf('POST /einwilligung', JA, s); return s; }, wartet = () => env.DB.roh.prepare('SELECT (SELECT count(*) FROM symptide)+(SELECT count(*) FROM symptide_wartet) n').get().n;
 const lauf = f => { post = []; status = 200; waehrend = null; return f(); };
 
 test('Einträge werden verständlich übersetzt, Notizen bleiben hier', () => {

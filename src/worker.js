@@ -4,6 +4,7 @@ import { empfiehl, gueltig as zeilenOk } from './ki.js';
 import { TABELLEN as WARTET, an as symptideAn, altDa, merkeVor, sende as anSymptide } from './symptide.js';
 import * as Verbindung from './verbindung.js';
 import * as Oidc from './oidc.js';
+import { TABELLE as EINWILLIGUNGEN, FASSUNG, gilt, eingewilligt, willigeEin } from './einwilligung.js';
 import { b64, unb64, hash, zufall, Fehler, TABELLEN, mailDa, mailStart, mailPruefe, konto, verbinde, liste, trenne, codeAus } from './anmeldung.js';
 
 const TAG = 864e5, SITZUNG = 390 * TAG;
@@ -33,6 +34,7 @@ const tabellen = db => db.batch([
   'CREATE TABLE IF NOT EXISTS passkeys(id TEXT PRIMARY KEY, nutzer TEXT NOT NULL, spki TEXT NOT NULL, alg INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS pushziele(endpoint TEXT PRIMARY KEY, nutzer TEXT NOT NULL)',
   'CREATE TABLE IF NOT EXISTS meldungen(nutzer TEXT NOT NULL, k TEXT NOT NULL, ms INTEGER NOT NULL, inhalt TEXT NOT NULL, PRIMARY KEY(nutzer, k))',
+  EINWILLIGUNGEN,
   ...WARTET,
   ...Verbindung.TABELLEN,
   ...TABELLEN,
@@ -97,14 +99,20 @@ async function schluessel(db) {
   if (!v) { await db.prepare("INSERT OR IGNORE INTO kv VALUES('vapid',?)").bind(JSON.stringify(await neueSchluessel())).run(); v = await da(); }
   return JSON.parse(v);
 }
-const schreibe = (db, ich, pfad, daten) => db.prepare('INSERT INTO eintraege VALUES(?1,?2,?3,?4) ON CONFLICT(nutzer, path) DO UPDATE SET data=?3, t=?4').bind(ich, pfad, JSON.stringify(daten), typeof daten.t === 'string' ? daten.t : null);
+// Beide prüfen die Einwilligung noch einmal im selben Schritt: Wird gleichzeitig alles gelöscht, bliebe der Eintrag sonst liegen
+const schreibe = (db, ich, pfad, daten) => db.prepare(`INSERT INTO eintraege SELECT ?1,?2,?3,?4 WHERE ${gilt('?1')} ON CONFLICT(nutzer, path) DO UPDATE SET data=?3, t=?4`).bind(ich, pfad, JSON.stringify(daten), typeof daten.t === 'string' ? daten.t : null);
 // Nur einzelne Felder ändern, null löscht das Feld
-const ergaenze = (db, ich, pfad, teil) => db.prepare("INSERT INTO eintraege VALUES(?1,?2,json_patch('{}',?3),NULL) ON CONFLICT(nutzer, path) DO UPDATE SET data=json_patch(data,?3)").bind(ich, pfad, JSON.stringify(teil));
+const ergaenze = (db, ich, pfad, teil) => db.prepare(`INSERT INTO eintraege SELECT ?1,?2,json_patch('{}',?3),NULL WHERE ${gilt('?1')} ON CONFLICT(nutzer, path) DO UPDATE SET data=json_patch(data,?3)`).bind(ich, pfad, JSON.stringify(teil));
 // Ein in der App erstellter Code (codes) ersetzt den aus personen
 const werHat = async (db, code) => db.prepare('SELECT p.id FROM personen p LEFT JOIN codes c ON c.nutzer=p.id WHERE coalesce(c.code, p.start)=?').bind(await hash(code)).first('id');
 const ZEICHEN = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32 Zeichen, 20 davon sind 100 Bit
 const neuerCode = () => [...crypto.getRandomValues(new Uint8Array(20))].map(b => ZEICHEN[b & 31]).join('');
 const gueltig = (p, d) => PFAD.test(p) && d && typeof d === 'object' && !Array.isArray(d) && JSON.stringify(d).length < 20000;
+
+// Was Gesundheitsdaten annimmt oder weitergibt. Lesen, Herunterladen und Löschen gehen immer
+const NUR_MIT = ['PUT /doc', 'POST /import', 'POST /empfehlungen', 'POST /push', 'POST /push/test', 'POST /symptide/start'];
+// Alles zu einer Person außer dem, was Verbindung.loese löscht. Ein Test vergleicht das mit den Tabellen
+const EINTRAEGE = ['eintraege', 'meldungen', 'pushziele', 'passkeys', 'sitzungen', 'einwilligungen'], KONTO = [...EINTRAEGE, 'codes', 'wege', 'verbinden'];
 
 async function api(req, env, ctx) {
   const url = new URL(req.url), db = env.DB, weg = req.method + ' ' + url.pathname.slice(4);
@@ -148,16 +156,22 @@ async function api(req, env, ctx) {
   // Ein noch offenes Fenster der vorher angemeldeten Person darf nichts in dieses Konto schreiben
   if (![null, ich].includes(req.headers.get('x-ich'))) return json({ fehler: 'person' }, 409);
 
+  if (NUR_MIT.includes(weg) && !await eingewilligt(db, ich)) return json({ fehler: 'einwilligung' }, 403);
+
   // Läuft nach der Antwort weiter und darf scheitern, der Eintrag ist da schon gespeichert
   const nebenbei = () => { if (symptideAn(env)) ctx?.waitUntil(anSymptide(env).catch(e => console.log('Symptide', String(e)))); };
   switch (weg) {
     case 'GET /all': {
       const alle = url.searchParams.has('alles');
       const { results } = await db.prepare(`SELECT path, data FROM eintraege WHERE nutzer=?1 AND (path LIKE 'meta/%' OR path IN (SELECT path FROM eintraege WHERE nutzer=?1 AND path LIKE 'log/%' ORDER BY t DESC LIMIT ${alle ? 100000 : 2000}))`).bind(ich).all();
-      const { name, betreiber, symptide, seit } = await db.prepare('SELECT p.name, p.betreiber, p.symptide, v.seit FROM personen p LEFT JOIN symptide_verbindung v ON v.nutzer=p.id WHERE p.id=?').bind(ich).first(), knopf = Verbindung.geht(env);
+      const { name, betreiber, symptide, seit, ja } = await db.prepare(`SELECT p.name, p.betreiber, p.symptide, v.seit, ${gilt('p.id')} ja FROM personen p LEFT JOIN symptide_verbindung v ON v.nutzer=p.id WHERE p.id=?`).bind(ich).first(), knopf = Verbindung.geht(env);
       // Die Einträge sind schon JSON. Unverändert durchreichen spart Rechenzeit
-      return new Response(`{"ich":${JSON.stringify({ id: ich, name, betreiber: !!betreiber, symptide: altDa(env) && !!symptide || knopf && !!seit, ...(knopf && { symptideKnopf: true, ...(seit && { symptideSeit: seit }) }) })},"docs":{${results.map(r => JSON.stringify(r.path) + ':' + r.data).join(',')}}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+      return new Response(`{"ich":${JSON.stringify({ id: ich, name, einwilligung: !!ja, betreiber: !!betreiber, symptide: altDa(env) && !!symptide || knopf && !!seit, ...(knopf && { symptideKnopf: true, ...(seit && { symptideSeit: seit }) }) })},"docs":{${results.map(r => JSON.stringify(r.path) + ':' + r.data).join(',')}}}`, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
     }
+    case 'POST /einwilligung':
+      if (body.gesundheit !== true || body.alter !== true || body.fassung !== FASSUNG) return json({ fehler: 'daten' }, 400);
+      await willigeEin(db, ich);
+      return json({ ok: true });
     case 'PUT /doc':
       if (body.teil) {
         if (!/^meta\//.test(body.path) || !gueltig(body.path, body.teil)) return json({ fehler: 'daten' }, 400);
@@ -212,10 +226,17 @@ async function api(req, env, ctx) {
     case 'POST /symptide/start': return json(await Verbindung.starte(env, ich, await hash(keks(req)), url));
     case 'DELETE /symptide': return json(await Verbindung.trenne(env, ich));
     case 'POST /code/aus': return json(await codeAus(db, ich));
-    // Löscht alle Einträge und Einstellungen der Person und meldet sie überall ab. Zugangscode und verbundene Wege gelten weiter
-    case 'POST /loeschen': {
+    // Beides ist ein Widerruf der Einwilligung und meldet überall ab. /loeschen nimmt Einträge und Einstellungen, Zugangscode und verbundene
+    // Wege gelten weiter. /konto/loeschen nimmt alles zu dieser Person
+    case 'POST /loeschen':
+    case 'POST /konto/loeschen': {
+      const ganz = weg === 'POST /konto/loeschen';
       if (body.sicher !== 'ja') return json({ fehler: 'daten' }, 400);
-      const symptideKey = await Verbindung.loese(env, ich, ['eintraege', 'meldungen', 'pushziele', 'passkeys', 'sitzungen'].map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)).concat(db.prepare('DELETE FROM symptide WHERE EXISTS (SELECT 1 FROM personen WHERE id=? AND symptide=1)').bind(ich)));
+      const symptideKey = await Verbindung.loese(env, ich, [
+        ...(ganz ? KONTO : EINTRAEGE).map(t => db.prepare(`DELETE FROM ${t} WHERE nutzer=?`).bind(ich)),
+        db.prepare('DELETE FROM symptide WHERE EXISTS (SELECT 1 FROM personen WHERE id=? AND symptide=1)').bind(ich),
+        ...(ganz ? [db.prepare('DELETE FROM personen WHERE id=?').bind(ich)] : []),
+      ]);
       // Weiß Symptide davon nichts, muss die Person dort selbst trennen: Den Schlüssel gibt es hier nicht mehr
       return json({ ok: true, ...(symptideKey && !await Verbindung.widerrufe(env, symptideKey) && { symptideOffen: true }) }, 200, setzeKeks('', 0));
     }
@@ -249,7 +270,7 @@ async function api(req, env, ctx) {
 
 // Jede Meldung geht wegen des eindeutigen Schlüssels höchstens einmal raus
 async function melde(db, wer, m) {
-  const neu = await db.prepare('INSERT OR IGNORE INTO meldungen VALUES(?,?,?,?)').bind(wer, m.key, Date.now(), JSON.stringify(m)).run();
+  const neu = await db.prepare(`INSERT OR IGNORE INTO meldungen SELECT ?1,?2,?3,?4 WHERE ${gilt('?1')}`).bind(wer, m.key, Date.now(), JSON.stringify(m)).run();
   if (!neu.meta.changes) return 0;
   const { results } = await db.prepare('SELECT endpoint FROM pushziele WHERE nutzer=?').bind(wer).all();
   if (!results.length) return 0;
@@ -271,7 +292,7 @@ async function takt(env) {
   const db = env.DB, ms = Date.now();
   await schema(db);
   await anSymptide(env, ms).catch(e => console.log('Symptide', String(e)));
-  const { results } = await db.prepare('SELECT DISTINCT nutzer FROM pushziele WHERE nutzer IN (SELECT id FROM personen)').all();
+  const { results } = await db.prepare(`SELECT DISTINCT nutzer FROM pushziele WHERE nutzer IN (SELECT id FROM personen) AND ${gilt('pushziele.nutzer')}`).all();
   for (const { nutzer } of results) await erinnere(db, nutzer, ms).catch(e => console.log('Erinnerung', String(e)));
   if (new Date(ms).getUTCMinutes() === 0) await db.batch([
     db.prepare('DELETE FROM meldungen WHERE ms<?').bind(ms - 3 * TAG),

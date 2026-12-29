@@ -31,3 +31,4 @@ jobs:
       ref: ${{ inputs.tag }}
     secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      IMPRESSUM: ${{ secrets.IMPRESSUM }}

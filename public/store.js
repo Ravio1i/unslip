@@ -3,6 +3,7 @@
 window.Konto = (() => {
   // Jede wartende Änderung hat ihren eigenen Schlüssel, damit sich App und Browser-Tab nichts überschreiben
   const KOPIE = 'disk-kopie', ALT = 'disk-wartet', W = 'disk-w-', ICH = 'disk-ich', ZU = 'disk-zu', EIGENE = ['unslip-gym', 'unslip-runde', 'unslip-musik', 'unslip-musik-neu'], hoerer = new Set();
+  const FASSUNG = 1; // der Text der Einwilligung, wie in src/einwilligung.js
   const lies = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (_) { return d; } };
   const merke = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (_) { return false; } };
   const weg = k => { try { localStorage.removeItem(k); } catch (_) {} };
@@ -33,7 +34,11 @@ window.Konto = (() => {
     for (let w; (w = wartet()[0]);) {
       const { k, ich: _, ...x } = w;
       try { await (w.data || w.teil ? ruf('PUT', '/doc', x) : ruf('DELETE', '/doc', x)); }
-      catch (e) { if (e.status !== 400) throw e; } // ungültiges würde sonst alles Weitere aufhalten
+      catch (e) {
+        // Ohne Einwilligung wartet alles hier. /all sagt der App gleich, dass sie fragen muss
+        if (e.message === 'einwilligung') break;
+        if (e.status !== 400) throw e; // ungültiges würde sonst alles Weitere aufhalten
+      }
       if (k) weg(k); else nurHier = nurHier.filter(n => n !== w);
     }
     const neu = await ruf('GET', '/all');
@@ -58,6 +63,7 @@ window.Konto = (() => {
     return ok;
   }
   const leere = () => { docs = {}; nurHier = []; ich = null; frisch = false; [KOPIE, ALT, ICH, ZU, ...EIGENE, ...schluessel()].forEach(weg); };
+  const loesche = async pfad => { const r = await ruf('POST', pfad, { sicher: 'ja' }); leere(); return !!r.symptideOffen; };
   // Meldet sich auf dem Gerät jemand anderes an, darf nichts von vorher übrig bleiben
   const drin = r => { const anders = !!ich && ich.id !== r.ich; if (anders) leere(); weg(ZU); return anders; };
   addEventListener('online', sync);
@@ -119,10 +125,11 @@ window.Konto = (() => {
     },
     // Empfehlungen zu ausgezählten Zeilen als { tipps: [{ zu, text }] }
     empfiehl: zeilen => ruf('POST', '/empfehlungen', { zeilen }, 30000),
+    async einwilligen() { await ruf('POST', '/einwilligung', { gesundheit: true, alter: true, fassung: FASSUNG }); ich = { ...ich, einwilligung: true }; merke(ICH, ich); sync(); },
     andereAbmelden: () => ruf('POST', '/abmelden/andere', {}),
     neuerCode: async () => (await ruf('POST', '/code/neu', {})).code,
-    // Liefert true, wenn Symptide nichts vom Trennen weiß
-    async allesLoeschen() { const r = await ruf('POST', '/loeschen', { sicher: 'ja' }); leere(); return !!r.symptideOffen; },
+    // Beide liefern true, wenn Symptide nichts vom Trennen weiß
+    allesLoeschen: () => loesche('/loeschen'), kontoLoeschen: () => loesche('/konto/loeschen'),
     sicherung: async () => ({ person: ich.id, datum: new Date().toISOString(), docs: (await ruf('GET', '/all?alles', null, 60000)).docs }),
     // In Teilen senden, damit auch eine große Sicherung durchgeht
     async laden(o) {

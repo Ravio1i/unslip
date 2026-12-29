@@ -3,6 +3,7 @@
 // eine Person mit symptide = 1 in personen, Ziel SYMPTIDE_URL in wrangler.jsonc, Schlüssel ist das Secret SYMPTIDE_KEY.
 // Jede Änderung kommt erst in die Tabelle „symptide_wartet“ und dann auf den Weg. Klappt das nicht, versucht es der Cron später nochmal.
 import { geht, oeffne, zieheUm } from './verbindung.js';
+import { gilt } from './einwilligung.js';
 
 const REICHT = { po: 'bis Po oder Hüfte', ober: 'bis Oberschenkel', wade: 'bis Wade', fuss: 'bis Knöchel oder Fuß' };
 const WIE = { besser: 'besser', gleich: 'gleich', schlechter: 'schlechter', raus: 'weiter ins Bein', rein: 'Richtung Po oder Rücken' };
@@ -46,9 +47,11 @@ export async function sende(env, ms = Date.now()) {
   if (!an(env)) return;
   const db = env.DB, neu = ja(geht(env)), alt = ja(altDa(env));
   if (alt) await db.batch(zieheUm(db));
+  // Ohne Einwilligung geht nur noch raus, dass ein Eintrag gelöscht ist.
   // Höchstens 8 je Lauf: Jeder braucht drei Abfragen, der Gratis-Tarif erlaubt 50 je Aufruf
   const { results } = await db.prepare(`SELECT w.nutzer, w.path FROM symptide_wartet w JOIN personen p ON p.id=w.nutzer LEFT JOIN symptide_verbindung v ON v.nutzer=w.nutzer
-    WHERE w.ab<=?1 AND (?2 AND v.schluessel IS NOT NULL OR ?3 AND p.symptide=1) ORDER BY w.ab LIMIT 8`).bind(ms, neu, alt).all();
+    WHERE w.ab<=?1 AND (?2 AND v.schluessel IS NOT NULL OR ?3 AND p.symptide=1)
+    AND (${gilt('w.nutzer')} OR NOT EXISTS(SELECT 1 FROM eintraege e WHERE e.nutzer=w.nutzer AND e.path=w.path)) ORDER BY w.ab LIMIT 8`).bind(ms, neu, alt).all();
   for (const { nutzer, path } of results) for (let i = 0; i < 3; i++) {
     if (!(await db.prepare('UPDATE symptide_wartet SET ab=? WHERE nutzer=? AND path=? AND ab<=?').bind(ms + RUHE, nutzer, path, ms).run()).meta.changes) break;
     // Wohin es geht, wird für jeden Eintrag und jede Fassung neu gelesen: Die Person kann sich inzwischen verbunden oder getrennt haben

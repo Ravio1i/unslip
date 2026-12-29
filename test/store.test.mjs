@@ -16,9 +16,11 @@ function fenster(sp, sv) {
       if (u === '/api/symptide') { await sv.warte; return antwort(200, { abgemeldet: true }); }
       const b = o.body && JSON.parse(o.body);
       if (u === '/api/code') { sv.ich = b.code; return antwort(200, { ich: sv.ich }); }
+      if (u === '/api/einwilligung') { sv.ohneJa = !(b.gesundheit && b.alter && b.fassung); return antwort(200, {}); }
+      if (o.method === 'PUT' && sv.ohneJa) return antwort(403, { fehler: 'einwilligung' });
       if (o.method === 'PUT') sv.docs[b.path] = b.data || { ...sv.docs[b.path], ...b.teil };
       if (o.method === 'DELETE') delete sv.docs[b.path];
-      return antwort(200, { ich: { id: sv.ich, name: 'A', symptide: true }, docs: { ...sv.docs } });
+      return antwort(200, { ich: { id: sv.ich, name: 'A', symptide: true, einwilligung: !sv.ohneJa }, docs: { ...sv.docs } });
     } };
   w.window = w; vm.runInNewContext(QUELLE, w); return w.Konto;
 }
@@ -64,4 +66,11 @@ test('Eine Sicherung einer anderen Person wird abgelehnt', async () => {
   const k = fenster(geraet(), server()); await k.start(() => {});
   await assert.rejects(k.laden({ person: 'zwei', docs: { 'log/a': {} } }), /person/);
   await assert.rejects(k.laden({ docs: {} }), /daten/);
+});
+test('Ohne Einwilligung bleibt Ungesendetes auf dem Gerät und geht nach dem Ja hinaus', async () => {
+  const sp = geraet(), sv = server(); sv.ohneJa = true; const k = fenster(sp, sv); await k.start(() => {});
+  k.setze('log/a', { t: '1' }); k.loesche('log/b'); await kurz();
+  assert.equal(await k.sync(), true); assert.deepEqual([k.ich().einwilligung, k.offen(), n(k), Object.keys(sv.docs).length], [false, 2, 1, 0]);
+  await k.einwilligen(); assert.equal(k.ich().einwilligung, true); await kurz();
+  assert.deepEqual([k.offen(), Object.keys(sv.docs)], [0, ['log/a']]);
 });
