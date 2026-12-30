@@ -75,11 +75,11 @@ test('„Heute“ mit Eintrag: erst der Start, darunter ruhige Zeilen', () => {
 });
 
 test('Der Tipp auf „Wie um …“ prüft neu, speichert und startet erst dann', () => {
-  const h = app.slice(app.indexOf("else if(D.play&&'wie'in D)"), app.indexOf("else if(D.play&&'dauer'in D)dStart"));
+  const h = app.slice(app.indexOf("else if(D.play&&'wie'in D)"), app.indexOf("else if(D.play&&'dauer'in D)nichtUeben()"));
   assert.match(h, /if\(!l\|\|Heute\.marke\(l,lvl\(l\),RE\[reach\(l\)\?\?0\]\)!=D\.wie\|\|nichtUeben\(\)\)\{show\(\);return say\(/, 'ein anderer Eintrag oder eine Warnung: nichts speichern, nichts starten');
   assert.ok(h.indexOf('nichtUeben()') < h.indexOf('await put('));
   assert.match(h, /if\(!Heute\.wieEben\(\{alter:now\(\)-T\(l\),lv:lvl\(l\),weit:l\.erbt\?null:reach\(l\)/, 'gilt die Bedingung nicht mehr, läuft der gewohnte Weg mit Frage');
-  assert.match(h, /bb=dUm\(dHeute\(D\.play\)\);/, 'mit den eigenen Änderungen'); assert.ok(app.includes("'dauer'in D)dStart(D.play,dUm(dHeute(D.play)))"));
+  assert.match(h, /bb=dUm\(dHeute\(D\.play\)\);/, 'mit den eigenen Änderungen'); assert.ok(app.includes("'dauer'in D)nichtUeben()?show():dStart(D.play,dUm(dHeute(D.play)))"), 'mit Warnung startet nichts'); assert.ok(app.includes('b.ids.length&&!nichtUeben()?dStart(o,b):show()'));
   assert.match(h, /return dStart\(D\.play,bb\)/);
   assert.match(h, /if\(!await put\('log\/'\+nid\(\),Heute\.kopie\(l,lvl\(l\),RE\[reach\(l\)\?\?0\],t\),'Gespeichert\.',1\)\)\{b\.disabled=false;return\}/);
   assert.match(h, /if\(nichtUeben\(\)\)return show\(\);dLos\(D\.play,bb\)\}/, 'auch nach dem Speichern: mit Warnung startet nichts');

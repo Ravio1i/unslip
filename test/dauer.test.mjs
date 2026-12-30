@@ -102,8 +102,16 @@ test('Lange halten verschiebt: Scrollen und Wischen brechen es ab, es geht auch 
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
   assert.match(app, /else if\(Math\.hypot\(e\.clientX-z\.x,e\.clientY-z\.y\)>=10\)zugAus\(\)/); assert.match(app, /'pointercancel',e=>\{if\(zg&&e\.pointerId==zg\.id\)zugAus\(\)\}/);
   assert.match(app, /'touchmove',e=>\{if\(zg&&zg\.an&&e\.cancelable\)e\.preventDefault\(\)\},\{passive:false\}/); assert.match(app, /data-umhoch="[^>]*aria-label="Nach oben: /); assert.match(app, /data-umrunter="[^>]*aria-label="Nach unten: /);
-  // Kommt mittendrin ein Abgleich, wird die Liste nicht unter dem Finger ausgetauscht
-  assert.match(app, /const live=\(\)=>\{if\([^{]*!\(zg&&zg\.an\)/);
+  // Kommt mittendrin ein Abgleich, wird die Liste nicht unter dem Finger ausgetauscht, sondern nach dem Loslassen oder Abbrechen
+  const zug = (ende, an = true) => {
+    const knoten = () => ({ style: {}, isConnected: true, classList: { remove() {} }, querySelector: () => ({ dataset: { umweg: 'a' } }) }), l = [knoten(), knoten()], h = {}, tat = [];
+    new Function('w', `const{$,S,cur,document,show,umOrdne,clearTimeout,cancelAnimationFrame,performance}=w;let zg=w.zg,zugZeit;${app.match(/function zugAus\(\).*\n/)[0]}${app.match(/document\.addEventListener\('pointerup',e=>\{const z=zg.*\n/)[0]}${app.match(/document\.addEventListener\('pointercancel',e=>\{if\(zg.*\n/)[0]}${app.match(/const live=.*\n/)[0]};w.live=live`)(Object.assign(h, {
+      $: () => ({ hidden: true }), S: { q: {} }, cur: 'heute', document: { addEventListener: (n, f) => { h[n] = f; }, activeElement: { matches: () => false } }, show: () => tat.push('neu gezeichnet'), umOrdne: () => tat.push('verschoben'),
+      clearTimeout() {}, cancelAnimationFrame() {}, performance: { now: () => 0 }, zg: { id: 1, an, w: l[0], l, i: 0, n: ende === 'verschoben' ? 1 : 0 } }));
+    h.live(); const waehrend = tat.length; h[ende === 'abgebrochen' ? 'pointercancel' : 'pointerup']({ pointerId: 1 }); return [waehrend, ...tat];
+  };
+  assert.deepEqual(zug('gleiche Stelle'), [0, 'neu gezeichnet']); assert.deepEqual(zug('abgebrochen'), [0, 'neu gezeichnet']); assert.deepEqual(zug('verschoben'), [0, 'verschoben'], 'zeichnet selbst neu');
+  assert.deepEqual(zug('nur getippt', false), [1, 'neu gezeichnet']);
   const k = l => new Function('w', `const{cur,S,vor,last,Heute,lvl,RE,reach,ortJetzt}=w;${app.match(/const heuteK=.*\n/)[0]};return umK()`)({ cur: 'heute', S: {}, vor: () => ['locker'], last: () => l, Heute: { marke: (e, a, b) => [e.t, a, b].join('|') }, lvl: e => e.level, RE: ['po', 'wade'], reach: e => e.r, ortJetzt: () => '' });
   assert.equal(k({ t: 1, level: 'leicht', r: 0 }), k({ t: 1, level: 'leicht', r: 0 })); assert.notEqual(k({ t: 1, level: 'leicht', r: 0 }), k({ t: 1, level: 'stark', r: 0 })); assert.doesNotThrow(() => k(null));
 });

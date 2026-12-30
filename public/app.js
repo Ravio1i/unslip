@@ -698,7 +698,7 @@ document.addEventListener('pointercancel',e=>{const g=wg;if(!g||e.pointerId!=g.i
 // Lange halten hebt eine Zeile an, dann lässt sie sich verschieben. Wer vorher scrollt oder wischt, meint etwas anderes. z.r sind die Plätze beim Anheben,
 // z.n ist der Platz, an dem die Zeile gerade landen würde. Ist sie angehoben, darf der Browser nicht mehr scrollen: Das geht nur über touchmove
 let zg=null,zugZeit=-1e9;const HALT=400;
-function zugAus(){const z=zg;zg=null;if(!z)return;clearTimeout(z.t);cancelAnimationFrame(z.raf);if(z.an){for(const o of z.l)o.style.transform='';z.w.classList.remove('heb');z.w.parentNode?.classList.remove('ordnet')}}
+function zugAus(){const z=zg;zg=null;if(!z)return;clearTimeout(z.t);cancelAnimationFrame(z.raf);if(z.an){for(const o of z.l)o.style.transform='';z.w.classList.remove('heb');z.w.parentNode?.classList.remove('ordnet')}if(z.neu)live()}
 function zugAn(){const z=zg;if(!z)return;if(!z.w.isConnected||z.w.dataset.auf||$('app').querySelectorAll('.wz').length<2)return zugAus();
  wg=null;wzAuf();z.an=true;z.l=[...z.w.parentNode.children].filter(o=>o.matches('.wz'));z.r=z.l.map(o=>{const r=o.getBoundingClientRect();return{o:r.top+scrollY,h:r.height}});z.i=z.n=z.l.indexOf(z.w);z.ab=z.y;z.y0=z.y+scrollY;z.w.classList.add('heb');z.w.parentNode.classList.add('ordnet');try{navigator.vibrate?.(10)}catch(_){}zugLauf()}
 function zugZeig(){const z=zg,m=z.r[z.i],e=z.r[z.r.length-1],d=Math.max(z.r[0].o-m.o,Math.min(e.o+e.h-m.o-m.h,z.y+scrollY-z.y0));z.n=z.i;
@@ -707,7 +707,7 @@ function zugZeig(){const z=zg,m=z.r[z.i],e=z.r[z.r.length-1],d=Math.max(z.r[0].o
 function zugLauf(){const z=zg;if(!z||!z.an)return;if(!z.w.isConnected)return zugAus();const u=innerHeight-150,v=z.y<90&&z.y<z.ab-4?(z.y-90)/8:z.y>u&&z.y>z.ab+4?(z.y-u)/8:0;if(v){scrollBy(0,v);zugZeig()}z.raf=requestAnimationFrame(zugLauf)}
 document.addEventListener('pointerdown',e=>{if(!e.isPrimary)return;zugAus();const w=e.target.closest?.('.wzv')?.parentNode;if(!w||e.button||nichtUeben())return;zg={w,id:e.pointerId,x:e.clientX,y:e.clientY,t:setTimeout(zugAn,HALT)}});
 document.addEventListener('pointermove',e=>{const z=zg;if(!z||e.pointerId!=z.id)return;if(z.an){z.y=e.clientY;zugZeig()}else if(Math.hypot(e.clientX-z.x,e.clientY-z.y)>=10)zugAus()});
-document.addEventListener('pointerup',e=>{const z=zg;if(!z||e.pointerId!=z.id)return;zugAus();if(!z.an)return;zugZeit=performance.now();const id=o=>o.querySelector('[data-umweg]').dataset.umweg;if(z.n!=z.i&&z.w.isConnected)umOrdne(id(z.w),id(z.l[z.n]),z.n>z.i)});
+document.addEventListener('pointerup',e=>{const z=zg;if(!z||e.pointerId!=z.id)return;const neu=z.neu;z.neu=false;zugAus();if(!z.an)return;zugZeit=performance.now();const id=o=>o.querySelector('[data-umweg]').dataset.umweg;if(z.n!=z.i&&z.w.isConnected)umOrdne(id(z.w),id(z.l[z.n]),z.n>z.i);else if(neu)live()});
 document.addEventListener('pointercancel',e=>{if(zg&&e.pointerId==zg.id)zugAus()});
 document.addEventListener('touchmove',e=>{if(zg&&zg.an&&e.cancelable)e.preventDefault()},{passive:false});
 for(const n of['contextmenu','dragstart'])document.addEventListener(n,e=>{if(zg&&e.target.closest?.('.wzv'))e.preventDefault()});
@@ -735,8 +735,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
   b.disabled=true;if(!await put('log/'+nid(),Heute.kopie(l,lvl(l),RE[reach(l)??0],t),'Gespeichert.',1)){b.disabled=false;return}
   // Kam die Warnung während des Speicherns, zeigt „Heute“ sie statt der Einheit
   if(nichtUeben())return show();dLos(D.play,bb)}
- else if(D.play&&'dauer'in D)dStart(D.play,dUm(dHeute(D.play)));else if(D.play){const ids='nur'in D?rX(D.play):'ganz'in D?R[D.play].x:umIds(rU(D.play));const u=ids.length?ids:['gehen'],los=()=>play(D.play,u);cur=='akut'?los():frag(u,los)}
- else if('oplay'in D){const o=ortJetzt();if(o&&D.oplay=='dauer'){const b=dUm(dOrt());b.ids.length?dStart(o,b):show()}else if(o){const u=D.oplay=='ganz'?Ort.ORTE[o].x:D.oplay=='ruhig'?Ort.ORTE[o].ruhig.filter(x=>!pausen()[x]):ortPlan().jetzt;D.oplay=='ruhig'?play(o,u):u.length&&frag(u,()=>play(o,u))}else show()}
+ else if(D.play&&'dauer'in D)nichtUeben()?show():dStart(D.play,dUm(dHeute(D.play)));else if(D.play){const ids='nur'in D?rX(D.play):'ganz'in D?R[D.play].x:umIds(rU(D.play));const u=ids.length?ids:['gehen'],los=()=>play(D.play,u);cur=='akut'?los():frag(u,los)}
+ else if('oplay'in D){const o=ortJetzt();if(o&&D.oplay=='dauer'){const b=dUm(dOrt());b.ids.length&&!nichtUeben()?dStart(o,b):show()}else if(o){const u=D.oplay=='ganz'?Ort.ORTE[o].x:D.oplay=='ruhig'?Ort.ORTE[o].ruhig.filter(x=>!pausen()[x]):ortPlan().jetzt;D.oplay=='ruhig'?play(o,u):u.length&&frag(u,()=>play(o,u))}else show()}
  else if(D.eauf){S.um=null;S.e=D.eauf;go('einheit')}
  else if('eplay'in D){const x=R[S.e]&&!nichtUeben()?umIds(R[S.e].x):[],ids=D.eplay=='nur'?ePruef(x).gehen:x;r=S.e;ids.length?frag(ids,()=>play(r,ids)):show()}
  else if('bau'in D){const r=R[D.bau]?D.bau:'',alt=r&&Eigen.ist(r);if(!alt&&eigene().length>=Eigen.MAX)return say(`Mehr als ${Eigen.MAX} eigene Einheiten gehen nicht. Lösch erst eine.`);
@@ -846,7 +846,8 @@ const standText=n=>n?(n==1?'1 Eintrag wartet':n+' Einträge warten')+' auf Netz'
 // verspricht der Text dann nur mit fest (die Aktion liest nur oder ändert nichts auf dem Server).
 const ohneNetz=()=>navigator.onLine===false,stumm=e=>!!e&&e.art!='geraet'&&(e instanceof TypeError||e.name=='TimeoutError'||e.name=='AbortError');
 const ging=(was,fest)=>(e,vorherOhne)=>vorherOhne?was+' Prüf dein Netz und versuch es nochmal.':e&&e.status?was+' Unslip meldet einen Fehler. Deine Einträge sind sicher, versuch es gleich nochmal.':!stumm(e)?was+' Das hat auf diesem Gerät nicht geklappt. Versuch es nochmal.':fest?was+(ohneNetz()?' Prüf dein Netz und versuch es nochmal.':' Unslip antwortet gerade nicht. Deine Einträge sind sicher, versuch es gleich nochmal.'):(ohneNetz()?'Das Netz ist weg.':'Unslip antwortet gerade nicht.')+' Ob das noch ankam, ist nicht sicher: Schau nach, bevor du es nochmal versuchst.';
-const live=()=>{if($('pl').hidden&&!S.dz&&!(zg&&zg.an)&&['heute','verlauf','uebungen'].includes(cur)&&!(cur=='heute'&&(S.q.lv||S.q.st&&S.q.st.length))&&!document.activeElement.matches('textarea'))show()};
+// Wer gerade eine Zeile verschiebt, bekommt den neuen Stand nach dem Loslassen, auch eine Warnung
+const live=()=>{if(zg&&zg.an){zg.neu=true;return}if($('pl').hidden&&!S.dz&&['heute','verlauf','uebungen'].includes(cur)&&!(cur=='heute'&&(S.q.lv||S.q.st&&S.q.st.length))&&!document.activeElement.matches('textarea'))show()};
 let wasDue=false,warOrt='';setInterval(()=>{if(!da)return;const d=!!due(),o=ortJetzt();if(d!=wasDue||o!=warOrt){wasDue=d;const w=o!=warOrt;warOrt=o;if(cur=='heute'||w)live()}},20000);
 const daten=()=>{rows=db.sammlung('log').filter(r=>r.t).sort((x,y)=>x.t<y.t?1:-1);const m={};db.sammlung('meta').forEach(({id,...d})=>m[id]=d);meta=m;R.gut.x=gutIds();eigene().forEach(k=>delete R[k]);Eigen.liste(m.einheiten,x=>ALLE.includes(x)).forEach(({id,n,x})=>R[id]={n,d:'',x,v:1});// Nur Zahlen übernehmen, die Werte landen in der Seite
  for(const k in m.zeiten||{})if(Object.hasOwn(X,k))for(const f of['halt','ab','mal','zeit','kg','saetze']){const v=m.zeiten[k]&&m.zeiten[k][f];if(Number.isFinite(v)&&v>=0&&v<=2400)X[k][f]=v}
