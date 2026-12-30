@@ -21,7 +21,7 @@ test('Rückgängig gibt es nur 10 Minuten lang, für die letzte Pause',()=>{
 
 // Seit Issue 31 steht es als ruhige Zeile unter dem Start-Knopf und unter dem letzten Eintrag, nicht mehr darüber
 test('Auf „Heute“ steht es unter dem Vorschlag und nicht in „Dein Tag“, eine Warnung geht vor',()=>{
-  assert.ok(app.includes("${jetztBox(l,z)}${nichtUeben()?'':bewegBox()}${b&&!ok&&!nichtUeben()?`<details class=\"ezl\">"));
+  assert.ok(app.includes("${Heute.SPALTE}${jetztBox(l,z)}${nichtUeben()?'':bewegBox()}${nichtUeben()||o?'':steigBox()}"));
   assert.ok(app.includes("(nichtUeben()?nervBox():'')+h+(nichtUeben()?'':bewegBox()))+(nichtUeben()?bewegBox():'')+deinTag()"));
   assert.doesNotMatch(app.match(/function deinTag\(\)\{[\s\S]*?<\/div>`\}/)[0],/data-mv/);
 });

@@ -87,6 +87,34 @@ test('Übersicht: Entfernen und Tauschen gelten auch nach dem Regler, nie doppel
   assert.deepEqual(geaendert(l3, aendere(u3, l3, 'bein', 'rueck')), ['rueck', 'armheben', 'bauch'], 'auch ein früherer Tausch stört dann nicht');
   assert.deepEqual(geaendert(['bein', 'fersen'], aendere({ weg: [], statt: { armheben: 'fersen' }, nein: [] }, ['bein', 'fersen'], 'fersen', 'bug')), ['bein', 'bug'], 'der Ersatz steht inzwischen selbst in der Liste');
 });
+test('Eigene Reihenfolge: bleibt beim Tauschen, Entfernen und am Regler, nichts geht verloren', () => {
+  const { geaendert, aendere, verschiebe } = Dauer, l = ['a', 'b', 'c', 'd'];
+  const u = verschiebe(null, l, 'd', 'b', false); assert.deepEqual(geaendert(l, u), ['a', 'd', 'b', 'c']);
+  assert.deepEqual(geaendert(l, verschiebe(null, l, 'a', 'c', true)), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(geaendert(['a', 'b', 'x', 'c', 'd', 'y'], u), ['a', 'd', 'y', 'b', 'x', 'c'], 'Neues bleibt hinter seinem Vorgänger');
+  assert.deepEqual(geaendert(['z', 'b', 'd'], u), ['z', 'd', 'b'], 'kürzer und mit neuem Anfang');
+  const t = aendere(u, l, 'd', 'n'); assert.deepEqual(geaendert(l, t), ['a', 'n', 'b', 'c'], 'der Ersatz steht an derselben Stelle');
+  assert.deepEqual(geaendert(l, aendere(t, l, 'b')), ['a', 'n', 'c']);
+  assert.deepEqual(geaendert(l, verschiebe(aendere(null, l, 'b', 'n'), ['a', 'n', 'c', 'd'], 'n', 'd', true)), ['a', 'c', 'd', 'n'], 'erst tauschen, dann verschieben');
+  assert.equal('folge' in aendere(null, l, 'b'), false);
+});
+test('Lange halten verschiebt: Scrollen und Wischen brechen es ab, es geht auch mit Knöpfen, auf „Heute“ gilt es bis zum nächsten Eintrag', () => {
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /else if\(Math\.hypot\(e\.clientX-z\.x,e\.clientY-z\.y\)>=10\)zugAus\(\)/); assert.match(app, /'pointercancel',e=>\{if\(zg&&e\.pointerId==zg\.id\)zugAus\(\)\}/);
+  assert.match(app, /'touchmove',e=>\{if\(zg&&zg\.an&&e\.cancelable\)e\.preventDefault\(\)\},\{passive:false\}/); assert.match(app, /data-umhoch="[^>]*aria-label="Nach oben: /); assert.match(app, /data-umrunter="[^>]*aria-label="Nach unten: /);
+  // Kommt mittendrin ein Abgleich, wird die Liste nicht unter dem Finger ausgetauscht, sondern nach dem Loslassen oder Abbrechen
+  const zug = (ende, an = true) => {
+    const knoten = () => ({ style: {}, isConnected: true, classList: { remove() {} }, querySelector: () => ({ dataset: { umweg: 'a' } }) }), l = [knoten(), knoten()], h = {}, tat = [];
+    new Function('w', `const{$,S,cur,document,show,umOrdne,clearTimeout,cancelAnimationFrame,performance}=w;let zg=w.zg,zugZeit;${app.match(/function zugAus\(\).*\n/)[0]}${app.match(/document\.addEventListener\('pointerup',e=>\{const z=zg.*\n/)[0]}${app.match(/document\.addEventListener\('pointercancel',e=>\{if\(zg.*\n/)[0]}${app.match(/const live=.*\n/)[0]};w.live=live`)(Object.assign(h, {
+      $: () => ({ hidden: true }), S: { q: {} }, cur: 'heute', document: { addEventListener: (n, f) => { h[n] = f; }, activeElement: { matches: () => false } }, show: () => tat.push('neu gezeichnet'), umOrdne: () => tat.push('verschoben'),
+      clearTimeout() {}, cancelAnimationFrame() {}, performance: { now: () => 0 }, zg: { id: 1, an, w: l[0], l, i: 0, n: ende === 'verschoben' ? 1 : 0 } }));
+    h.live(); const waehrend = tat.length; h[ende === 'abgebrochen' ? 'pointercancel' : 'pointerup']({ pointerId: 1 }); return [waehrend, ...tat];
+  };
+  assert.deepEqual(zug('gleiche Stelle'), [0, 'neu gezeichnet']); assert.deepEqual(zug('abgebrochen'), [0, 'neu gezeichnet']); assert.deepEqual(zug('verschoben'), [0, 'verschoben'], 'zeichnet selbst neu');
+  assert.deepEqual(zug('nur getippt', false), [1, 'neu gezeichnet']);
+  const k = l => new Function('w', `const{cur,S,vor,last,Heute,lvl,RE,reach,ortJetzt}=w;${app.match(/const heuteK=.*\n/)[0]};return umK()`)({ cur: 'heute', S: {}, vor: () => ['locker'], last: () => l, Heute: { marke: (e, a, b) => [e.t, a, b].join('|') }, lvl: e => e.level, RE: ['po', 'wade'], reach: e => e.r, ortJetzt: () => '' });
+  assert.equal(k({ t: 1, level: 'leicht', r: 0 }), k({ t: 1, level: 'leicht', r: 0 })); assert.notEqual(k({ t: 1, level: 'leicht', r: 0 }), k({ t: 1, level: 'stark', r: 0 })); assert.doesNotThrow(() => k(null));
+});
 test('Ersatz: gleiche Art, nichts aus der Liste, nichts Abgelehntes, nur aus dem Vorrat', () => {
   const e = (x, ids, o = {}) => Dauer.ersatz({ ids, x, vorrat: pool(2), sek, art, ...o });
   for (const nr of [1, 2, 3, 4]) for (const r of Object.keys(Phase.RUNDE).filter(r => R[r]?.x.length && Phase.RUNDE[r] <= nr)) for (const x of R[r].x) {
@@ -103,24 +131,25 @@ test('Ersatz: gleiche Art, nichts aus der Liste, nichts Abgelehntes, nur aus dem
 test('Was als Ersatz in Frage kommt: nie vor der Phase, nichts Pausiertes, bei starkem Schmerz nur Passendes', () => {
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), quelle = app.match(/function umVorrat\(x\)[\s\S]*?\n const\{gehen,hin\}.*\n/)[0];
   const alle = Object.keys(X), KRAFT = alle.filter(x => art(x) === 'kraft'), SANFT = ['gehen', 'bein', 'atmen'];
-  const v = (x, o = {}) => new Function('w', `const{cur,S,Phase,phase,last,nurKat,X,ortPlan,Gym,ALLE,Ort,KRAFT,SANFT,frueh,vorneZu,Erkunden,pausen,ePruef,rows,bad,lvl}=w;${quelle};return umVorrat`)({
+  const v = (x, o = {}) => new Function('w', `const{cur,S,Phase,phase,last,nurKat,X,ortPlan,Gym,ALLE,Ort,KRAFT,SANFT,frueh,vorneZu,Erkunden,pausen,ePruef,rows,bad,lvl,heuteK,dVorrat}=w;${quelle};return umVorrat`)({
     cur: 'zeit', S: { zt: { p: 'stabil' }, r: '' }, Phase, phase: () => ({ heute: 'erholen' }), last: () => null, nurKat: () => [], X, ortPlan: () => ({ jetzt: ['gehen'], auch: ['rueck'] }), Gym: { UEBUNGEN: {} }, ALLE: alle, Ort, KRAFT, SANFT,
-    frueh: () => false, vorneZu: () => false, Erkunden: { GRUPPE: { vorne: ['hinge'] } }, pausen: () => ({ vier: {} }), ePruef: l => ({ gehen: l.filter(y => !KRAFT.includes(y)), hin: Object.fromEntries(l.filter(y => KRAFT.includes(y)).map(y => [y, y === 'donkey' ? 'anders' : 'Bein'])) }), rows: [], bad: () => false, lvl: l => l.level, ...o })(x);
+    frueh: () => false, vorneZu: () => false, Erkunden: { GRUPPE: { vorne: ['hinge'] } }, pausen: () => ({ vier: {} }), ePruef: l => ({ gehen: l.filter(y => !KRAFT.includes(y)), hin: Object.fromEntries(l.filter(y => KRAFT.includes(y)).map(y => [y, y === 'donkey' ? 'anders' : 'Bein'])) }), rows: [], bad: () => false, lvl: l => l.level, heuteK: () => 'locker', dVorrat: () => ['vier', 'pogo', 'gehen', 'katze', 'plank'], ...o })(x);
   const [gut, sonst] = v('stufe'); assert.ok(gut.length && sonst.length && sonst.every(y => KRAFT.includes(y) && y !== 'donkey'), 'nur mit demselben Hinweis');
   for (const y of [...gut, ...sonst]) assert.ok(Phase.UEBUNG[y] <= 2 && y !== 'vier' && art(y) !== 'plyometrie', y);
   assert.deepEqual(v('katze')[1], [], 'was passt, wird nie durch etwas weniger Passendes ersetzt');
   assert.deepEqual(v('stufe', { last: () => ({ level: 'stark' }) })[1], []); assert.deepEqual(v('stufe', { rows: [1], bad: () => true })[1], []);
   assert.ok(v('gehen', { cur: 'auswahl', S: { r: 'ruhig' } }).flat().every(y => SANFT.includes(y)));
   assert.deepEqual(v('gehen', { cur: 'uebungen', S: {} }), [['gehen', 'rueck'], []]);
+  assert.deepEqual(v('katze', { cur: 'heute', S: {} }), [['gehen', 'katze'], []], '„Heute“: nichts Pausiertes, keine Sprünge, keine spätere Phase'); assert.deepEqual(v('katze', { cur: 'heute', S: {}, heuteK: () => 'ruhig' }), [['gehen'], []]);
 });
 test('Wischen: senkrecht scrollt der Browser, der Rand bleibt der Zurück-Geste, ein Knopf macht dasselbe', () => {
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), html = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8');
   assert.match(html, /\.wzv\{[^}]*touch-action:pan-y pinch-zoom/); assert.match(html, /\.wzk\{[^}]*visibility:hidden\}/);
-  assert.ok(app.includes('e.clientX<RAND||e.clientX>innerWidth-RAND')); assert.match(app, /data-wzm aria-expanded="false" aria-label="\$\{X\[x\]\.n\}: entfernen oder tauschen"/);
+  assert.ok(app.includes('e.clientX<RAND||e.clientX>innerWidth-RAND')); assert.match(app, /data-wzm aria-expanded="false" aria-label="\$\{X\[x\]\.n\}: entfernen, tauschen oder verschieben"/);
   // Ein zweiter Finger darf eine laufende Geste nicht verlieren
   assert.ok(app.includes("'pointerdown',e=>{if(!e.isPrimary)return;wg=null;")); assert.equal(app.split('if(!g||e.pointerId!=g.id)return;').length, 4);
   assert.ok(app.includes("'pointerup',e=>{const g=wg;if(!g||e.pointerId!=g.id)return;wg=null;")); assert.ok(app.includes("'pointercancel',e=>{const g=wg;if(!g||e.pointerId!=g.id)return;wg=null;"));
-  assert.ok(app.includes("D.go=='abend'){S.um=null;")); assert.ok(app.includes("cur='heute';if(!UMDA.includes(cur))S.um=null;const vorGezeigt"));
+  assert.ok(app.includes("D.go=='abend'){S.um=null;")); assert.ok(app.includes("cur='heute';if(cur=='heute'?!umJetzt():!UMDA.includes(cur))S.um=null;const vorGezeigt"));
   // Die Änderung gilt nur für dieses Mal: Der Start und ein neues Öffnen vergessen sie, gespeichert wird sie nie
   assert.match(app, /function play\(r,ids,ab\)\{if\(!ids\.length\)return;S\.um=null;/); assert.doesNotMatch(app.match(/function umTu[\s\S]*?\n(?=\/\/)/)[0], /db\.|put\(/);
 });
@@ -128,7 +157,8 @@ test('Nach einer Änderung stimmen „Gemischt“ und der Hinweis zur Zeit', () 
   const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8'), quelle = app.match(/const umIds=.*\n/)[0];
   const d = (b, u, m = 10) => new Function('Dauer', 'umJetzt', 'rdi', 'dMin', 'R', quelle.replace(/umJetzt=\(\)=>[^,]*,/, '') + 'return dUm')(Dauer, () => u, l => l.length * 60, () => m, { kurz: { x: ['a', 'b', 'x'] } })(b);
   const b = { ids: ['a', 'b', 'c'], dazu: ['b', 'c'], sek: 180, gemischt: true }, u = o => ({ weg: [], statt: {}, nein: [], ...o });
-  assert.equal(d(b, null), b); assert.equal(d(b, u({ weg: ['c'] })).gemischt, false); assert.equal(d(b, u({ weg: ['a'] })).gemischt, true);
+  assert.equal(d(b, null), b); const um = d({ ...b, knapp: true }, u({ folge: ['c', 'a', 'b'] })); assert.deepEqual([um.ids, um.gemischt, um.knapp, um.sek], [['c', 'a', 'b'], true, true, 180], 'nur umsortiert: sonst bleibt alles');
+  assert.equal(d({ ...b, rein: true }, u({ weg: ['a'] })).gemischt, false, '„Ruhig“ und Abend heißen nie „Gemischt“'); assert.equal(d(b, u({ weg: ['c'] })).gemischt, false); assert.equal(d(b, u({ weg: ['a'] })).gemischt, true);
   assert.equal(d({ ...b, dazu: ['c'], gemischt: false }, u({ statt: { b: 'x' } })).gemischt, true, 'ein Ersatz zählt als dazugekommen');
   assert.equal(d({ ...b, r: 'kurz', dazu: ['c'], gemischt: false }, u({ statt: { b: 'x' } })).gemischt, false, 'gehört er selbst zur Einheit, zählt er nicht als dazugekommen');
   assert.equal(d(b, u({ weg: ['c'] })).ueber, false); assert.equal(d(b, u({ weg: ['c'] }), 1).ueber, true);
