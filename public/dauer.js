@@ -39,18 +39,31 @@ globalThis.Dauer = (() => {
     const ids = [...plan.filter(x => rang(x) < mitte), ...k, ...plan.filter(x => rang(x) >= mitte && rang(x) < 8), ...ende, ...plan.filter(x => rang(x) >= 8 && rang(x) >= mitte)];
     const s = summe(ids); return { ids, sek: s, dazu, knapp: !laenger && s < max * .8 && [...einmal, ...frei].every(x => wahl.includes(x)), laenger, gemischt: summe(dazu) > s / 2 };
   }
-  // Übersicht vor dem Start: u = {weg: [entfernt], statt: {alt: neu}, nein: [schon abgelehnt]}. Es wird auf die Liste angewendet statt sie zu ersetzen,
+  // Übersicht vor dem Start: u = {weg: [entfernt], statt: {alt: neu}, nein: [schon abgelehnt], folge: [eigene Reihenfolge]}. Es wird auf die Liste angewendet statt sie zu ersetzen,
   // damit die Änderung bleibt, wenn man danach am Regler zieht. Bleibt so gar nichts übrig, gilt die Liste unverändert
   function geaendert(ids, u) {
     if (!u) return ids;
-    const l = [...new Set(ids.map(x => u.statt[x] ?? x))].filter(x => !u.weg.includes(x)); return l.length ? l : ids;
+    const l = [...new Set(ids.map(x => u.statt[x] ?? x))].filter(x => !u.weg.includes(x)); return reihe(l.length ? l : ids, u.folge);
+  }
+  // Eigene Reihenfolge. Was erst danach dazukam, etwa durch den Regler, bleibt hinter seinem Vorgänger
+  function reihe(ids, folge) {
+    if (!folge) return ids;
+    const l = ids.filter(x => folge.includes(x)).sort((a, b) => folge.indexOf(a) - folge.indexOf(b));
+    ids.forEach((x, i) => { if (!folge.includes(x)) l.splice(i ? l.indexOf(ids[i - 1]) + 1 : 0, 0, x); });
+    return l;
+  }
+  // x kommt vor die Übung ziel oder mit nach dahinter. ids: die Liste, wie sie gerade zu sehen ist
+  function verschiebe(u, ids, x, ziel, nach) {
+    const folge = ids.filter(y => y !== x); folge.splice(folge.indexOf(ziel) + (nach ? 1 : 0), 0, x);
+    return { weg: [], statt: {}, nein: [], ...u, folge };
   }
   // ids: die Liste ohne Änderung. Steht x dort selbst und zugleich als Ersatz, zählt beides. War alles entfernt und die Liste deshalb wieder ganz da, gilt sie ab jetzt so
   function aendere(u, ids, x, neu) {
-    let { weg = [], statt = {}, nein = [] } = u || {};
+    let { weg = [], statt = {}, nein = [], folge } = u || {};
     if (ids.every(y => weg.includes(statt[y] ?? y))) { weg = weg.filter(y => !ids.includes(y)); statt = Object.fromEntries(Object.entries(statt).filter(([k]) => !ids.includes(k))); }
     const alt = [...Object.keys(statt), ...ids].filter(k => (statt[k] ?? k) === x);
-    return { weg: neu ? weg : [...weg, x], statt: neu ? { ...statt, ...Object.fromEntries(alt.map(k => [k, neu])) } : statt, nein: [...nein, x] };
+    return { weg: neu ? weg : [...weg, x], statt: neu ? { ...statt, ...Object.fromEntries(alt.map(k => [k, neu])) } : statt, nein: [...nein, x],
+      ...(folge ? { folge: neu ? folge.filter(y => y !== neu).map(y => y === x ? neu : y) : folge } : {}) };
   }
   // Gibt es nichts mehr von derselben Art, geht eine verwandte. Welche verwandt ist, ist eine eigene Festlegung
   const NAH = { ausdauer: 'mobilitaet', mobilitaet: 'dehnung', dehnung: 'mobilitaet', erholung: 'mobilitaet', balance: 'stabilitaet', stabilitaet: 'isometrie', isometrie: 'stabilitaet', kraft: 'isometrie' };
@@ -62,5 +75,5 @@ globalThis.Dauer = (() => {
     const vor = (a, b) => { const i = a.w.findIndex((v, j) => v !== b.w[j]); return i < 0 ? 0 : a.w[i] - b.w[i]; };
     return [...new Set(vorrat)].filter(y => !ids.includes(y) && !nein.includes(y) && [art(x), NAH[art(x)]].includes(art(y))).map(y => ({ y, w: wert(y) })).sort(vor)[0]?.y || '';
   }
-  return { geaendert, aendere, ersatz, NAH, STUFEN, VOR, KRAFT_AB, GEMISCHT, AEHNLICH, stufe, text, bau };
+  return { geaendert, aendere, verschiebe, ersatz, NAH, STUFEN, VOR, KRAFT_AB, GEMISCHT, AEHNLICH, stufe, text, bau };
 })();

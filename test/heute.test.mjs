@@ -65,8 +65,10 @@ test('„Heute“ mit Eintrag: erst der Start, darunter ruhige Zeilen', () => {
   const i = n => { const k = z.indexOf(n); assert.ok(k >= 0, n); return k; };
   assert.ok(i('data-dt="s"') < i('${jetztBox(l,z)}'), 'der Start steht über dem letzten Eintrag');
   assert.ok(i('${jetztBox(l,z)}') < i('bewegBox()}'));
-  assert.ok(i('bewegBox()}') < i('<details class="ezl">'));
-  assert.ok(i('<details class="ezl">') < i('${dRegler()}'), 'Regler und „Andere Einheit“ liegen hinter „Ändern“');
+  // „Anpassen“ gehört zum Vorschlag und steht deshalb direkt unter ihm
+  assert.ok(i('data-dt="s"') < i('<details class="ezl"') && i('<details class="ezl"') < i('${Heute.SPALTE}'));
+  assert.ok(i('<details class="ezl"') < i('${dRegler()}'), 'Regler, Übungen und „Andere Einheit“ liegen hinter „Anpassen“');
+  assert.ok(i('${dRegler()}') < i('b.ids.map(x=>umZeile(x))')); assert.match(z, /\?dUm\(dHeute\(k\)\):null/);
   assert.match(z, /data-go="uebungen">Andere Einheit<\/button><\/details>/);
   assert.match(z, /\$\{wie\?` data-wie="\$\{E\(Heute\.marke\(l,lvl\(l\),RE\[z\?\?0\]\)\)\}"`:''\}>\$\{wie\?`Wie um \$\{hm\(l\.t\)\}: \$\{jetztText\(l,z\)\}\. `:''\}Starten, /);
   assert.match(z, /<button class="w" data-play="\$\{k\}" data-dauer>Es ist jetzt anders<\/button>/);
@@ -77,6 +79,7 @@ test('Der Tipp auf „Wie um …“ prüft neu, speichert und startet erst dann'
   assert.match(h, /if\(!l\|\|Heute\.marke\(l,lvl\(l\),RE\[reach\(l\)\?\?0\]\)!=D\.wie\|\|nichtUeben\(\)\)\{show\(\);return say\(/, 'ein anderer Eintrag oder eine Warnung: nichts speichern, nichts starten');
   assert.ok(h.indexOf('nichtUeben()') < h.indexOf('await put('));
   assert.match(h, /if\(!Heute\.wieEben\(\{alter:now\(\)-T\(l\),lv:lvl\(l\),weit:l\.erbt\?null:reach\(l\)/, 'gilt die Bedingung nicht mehr, läuft der gewohnte Weg mit Frage');
+  assert.match(h, /bb=dUm\(dHeute\(D\.play\)\);/, 'mit den eigenen Änderungen'); assert.ok(app.includes("'dauer'in D)dStart(D.play,dUm(dHeute(D.play)))"));
   assert.match(h, /return dStart\(D\.play,bb\)/);
   assert.match(h, /if\(!await put\('log\/'\+nid\(\),Heute\.kopie\(l,lvl\(l\),RE\[reach\(l\)\?\?0\],t\),'Gespeichert\.',1\)\)\{b\.disabled=false;return\}/);
   assert.match(h, /if\(nichtUeben\(\)\)return show\(\);dLos\(D\.play,bb\)\}/, 'auch nach dem Speichern: mit Warnung startet nichts');
